@@ -3,6 +3,7 @@
 
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@package_metadata//attributes:ancestor.bzl", "ancestor")
+load("@package_metadata//attributes:component_type.bzl", "component_type")
 load("@package_metadata//attributes:cpe.bzl", "cpe")
 load("@package_metadata//licenses/rules:license.bzl", "license")
 load("@package_metadata//licenses/rules:license_conjunction.bzl", "license_conjunction")
@@ -693,6 +694,61 @@ sbom(
     target = ":ancestor_app",
 )
 
+# Packages declare their component type; one that does not keep the default.
+[
+    [
+        component_type(
+            name = "{}_type".format(name),
+            type = type,
+        ),
+        package_metadata(
+            name = "{}_metadata".format(name),
+            attributes = [":{}_type".format(name)],
+            purl = purl,
+        ),
+    ]
+    for name, type, purl in [
+        ("image", "container", "pkg:oci/my-image?repository_url=registry.example.com%2Fmy-image"),
+        ("base_os", "operating-system", "pkg:generic/base-os@12.1"),
+        ("bootloader", "firmware", "pkg:generic/bootloader@2.4"),
+        ("service", "application", "pkg:generic/service@3.0.0"),
+    ]
+]
+
+[
+    filegroup(
+        name = name,
+        applicable_licenses = [":{}_metadata".format(name)],
+    )
+    for name in [
+        "base_os",
+        "bootloader",
+        "service",
+    ]
+]
+
+# Without a component type, so it is a library.
+filegroup(
+    name = "image_library",
+    applicable_licenses = [":direct_metadata"],
+)
+
+filegroup(
+    name = "image",
+    srcs = [
+        ":base_os",
+        ":bootloader",
+        ":image_library",
+        ":service",
+    ],
+    applicable_licenses = [":image_metadata"],
+)
+
+sbom(
+    name = "image_sbom",
+    target = ":image",
+)
+
 [
     [
         spdx(
@@ -711,6 +767,24 @@ sbom(
     }.items()
 ]
 
+[
+    [
+        spdx(
+            name = "image_{}".format(name),
+            format = format,
+            sbom = ":image_sbom",
+        ),
+        sbom_golden_test(
+            name = "image_{}_golden_test".format(name),
+            golden = "testdata/image_{}.json".format(name),
+            report = ":image_{}".format(name),
+        ),
+    ]
+    for name, format in {
+        "spdx": "json-ld",
+    }.items()
+]
+
 cyclonedx(
     name = "ancestor_cyclonedx",
     sbom = ":ancestor_sbom",
@@ -720,4 +794,15 @@ sbom_golden_test(
     name = "ancestor_cyclonedx_golden_test",
     golden = "testdata/ancestor_cyclonedx.json",
     report = ":ancestor_cyclonedx",
+)
+
+cyclonedx(
+    name = "image_cyclonedx",
+    sbom = ":image_sbom",
+)
+
+sbom_golden_test(
+    name = "image_cyclonedx_golden_test",
+    golden = "testdata/image_cyclonedx.json",
+    report = ":image_cyclonedx",
 )
