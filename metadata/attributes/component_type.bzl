@@ -7,9 +7,9 @@ visibility("public")
 # The `kind` of the `PackageAttributeInfo` provided by `component_type` targets.
 KIND = "build.bazel.attribute.component_type"
 
-# The types supported by every SBOM format: the CycloneDX `component.type`
-# values that also exist as SPDX 2.3 `primaryPackagePurpose` and SPDX 3.0.1
-# `software_primaryPurpose` values.
+# The CycloneDX `component.type` values that also exist as SPDX 3.0.1
+# `software_primaryPurpose` values, and `source`, which CycloneDX does not have.
+# The formats that lack one of them report it differently; see `component_type`.
 TYPES = [
     "application",
     "container",
@@ -19,6 +19,8 @@ TYPES = [
     "framework",
     "library",
     "operating-system",
+    "platform",
+    "source",
 ]
 
 def _component_type_impl(ctx):
@@ -64,10 +66,18 @@ def component_type(
 
     The type tells SBOM consumers what kind of thing the package is. Tools for
     building SBOMs report it as the CycloneDX `component.type`, the SPDX 2.3
-    `primaryPackagePurpose` and the SPDX 3.0.1 `software_primaryPurpose`. Only the
-    types supported by all of these formats are accepted. When a package does not
-    declare one, CycloneDX reports `library` and the SPDX formats report no
-    purpose.
+    `primaryPackagePurpose` and the SPDX 3.0.1 `software_primaryPurpose`. When a
+    package does not declare one, CycloneDX reports `library` and the SPDX formats
+    report no purpose.
+
+    The types are the CycloneDX component types that also exist in SPDX 3.0.1,
+    and `source`. Two of them do not exist in every format:
+
+    - `platform`, a runtime environment such as a JDK, is a CycloneDX and
+      SPDX 3.0.1 type. SPDX 2.3 has no purpose for it, so the package is reported
+      without one.
+    - `source`, source code, is an SPDX type. CycloneDX has no type for it, so the
+      package is reported as a `file`.
 
     Usage:
 
@@ -101,8 +111,8 @@ def component_type(
     Args:
       name: A unique name for this target.
       type: Required. The type of the component, one of `application`,
-        `container`, `device`, `file`, `firmware`, `framework`, `library` or
-        `operating-system`.
+        `container`, `device`, `file`, `firmware`, `framework`, `library`,
+        `operating-system`, `platform` or `source`.
       tags: A list of arbitrary tags to apply to this target.
       visibility: The visibility of this target.
     """
