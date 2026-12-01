@@ -93,7 +93,7 @@ func checkComponentTypes(classifications sbom.Classifications) error {
 	}
 	if len(untyped) > 0 {
 		sort.Strings(untyped)
-		return fmt.Errorf("--//sbom:strict_component_types is set, but these components do not declare a component_type attribute: %s", strings.Join(untyped, ", "))
+		return fmt.Errorf("--@supply_chain_tools//sbom:strict_component_types is set, but these components do not declare a component_type attribute: %s", strings.Join(untyped, ", "))
 	}
 	return nil
 }
