@@ -124,6 +124,18 @@ func GenerateDocument23(graph sbom.GraphConfig, classifications sbom.Classificat
 		}
 		patchesOf[pkg] = patches
 
+		componentType, err := supplychain.GetComponentTypeAttribute(pkgMetadata)
+		if err != nil {
+			return nil, fmt.Errorf("error reading component type of %s: %w", node.Label, err)
+		}
+		if componentType != "" {
+			purpose, ok := primaryPackagePurposes[componentType]
+			if !ok {
+				return nil, fmt.Errorf("unsupported component type %q of %s", componentType, node.Label)
+			}
+			pkg.PrimaryPackagePurpose = purpose
+		}
+
 		labelToID[node.Label] = elementID
 		return pkg, nil
 	}
@@ -239,4 +251,20 @@ func GenerateDocument23(graph sbom.GraphConfig, classifications sbom.Classificat
 	}
 
 	return &doc, nil
+}
+
+// primaryPackagePurposes maps the component types to the SPDX 2.3 package
+// purposes, the upper-case component types. SPDX 2.3 has no purpose for a
+// platform, which is reported without one.
+var primaryPackagePurposes = map[string]string{
+	"application":      "APPLICATION",
+	"container":        "CONTAINER",
+	"device":           "DEVICE",
+	"file":             "FILE",
+	"firmware":         "FIRMWARE",
+	"framework":        "FRAMEWORK",
+	"library":          "LIBRARY",
+	"operating-system": "OPERATING-SYSTEM",
+	"platform":         "",
+	"source":           "SOURCE",
 }
