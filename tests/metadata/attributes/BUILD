@@ -48,6 +48,8 @@ load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
     for name, type in {
         "valid-1": "container",
         "valid-2": "operating-system",
+        "valid-3": "platform",
+        "valid-4": "source",
     }.items()
 ]
 

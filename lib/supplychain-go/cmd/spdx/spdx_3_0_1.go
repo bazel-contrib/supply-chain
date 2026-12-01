@@ -318,4 +318,6 @@ var softwarePurposes = map[string]spdx.SoftwarePurpose{
 	"framework":        spdx.SoftwarePurpose_Framework,
 	"library":          spdx.SoftwarePurpose_Library,
 	"operating-system": spdx.SoftwarePurpose_OperatingSystem,
+	"platform":         spdx.SoftwarePurpose_Platform,
+	"source":           spdx.SoftwarePurpose_Source,
 }

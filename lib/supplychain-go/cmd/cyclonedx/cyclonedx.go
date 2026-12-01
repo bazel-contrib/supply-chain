@@ -256,8 +256,11 @@ func generateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 			return cdx.Component{}, fmt.Errorf("error reading component type of %s: %w", node.Label, err)
 		}
 		if componentType != "" {
-			// The component types are the CycloneDX ones.
-			component.Type = cdx.ComponentType(componentType)
+			cdxType, ok := cyclonedxTypes[componentType]
+			if !ok {
+				return cdx.Component{}, fmt.Errorf("unsupported component type %q of %s", componentType, node.Label)
+			}
+			component.Type = cdxType
 		} else {
 			untyped = append(untyped, node.Label)
 		}
@@ -461,4 +464,20 @@ func valueOrEmpty[T any](list *[]T) []T {
 		return nil
 	}
 	return *list
+}
+
+// cyclonedxTypes maps the component types to the CycloneDX component types.
+// They are the CycloneDX ones, except `source`: CycloneDX has no type for
+// source code, so it is reported as a `file`.
+var cyclonedxTypes = map[string]cdx.ComponentType{
+	"application":      cdx.ComponentTypeApplication,
+	"container":        cdx.ComponentTypeContainer,
+	"device":           cdx.ComponentTypeDevice,
+	"file":             cdx.ComponentTypeFile,
+	"firmware":         cdx.ComponentTypeFirmware,
+	"framework":        cdx.ComponentTypeFramework,
+	"library":          cdx.ComponentTypeLibrary,
+	"operating-system": cdx.ComponentTypeOS,
+	"platform":         cdx.ComponentTypePlatform,
+	"source":           cdx.ComponentTypeFile,
 }

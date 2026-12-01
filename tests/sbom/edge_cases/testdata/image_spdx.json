@@ -49,11 +49,29 @@
     },
     {
       "creationInfo": "_:CreationInfo-1",
+      "name": "runtime",
+      "software_packageUrl": "pkg:generic/runtime@21.0.4",
+      "software_packageVersion": "21.0.4",
+      "software_primaryPurpose": "platform",
+      "spdxId": "SPDXRef:dep-4",
+      "type": "software_Package"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "runtime-sources",
+      "software_packageUrl": "pkg:generic/runtime-sources@21.0.4",
+      "software_packageVersion": "21.0.4",
+      "software_primaryPurpose": "source",
+      "spdxId": "SPDXRef:dep-5",
+      "type": "software_Package"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
       "name": "service",
       "software_packageUrl": "pkg:generic/service@3.0.0",
       "software_packageVersion": "3.0.0",
       "software_primaryPurpose": "application",
-      "spdxId": "SPDXRef:dep-4",
+      "spdxId": "SPDXRef:dep-6",
       "type": "software_Package"
     },
     {
@@ -98,6 +116,26 @@
     },
     {
       "creationInfo": "_:CreationInfo-1",
+      "from": "SPDXRef:dep-0",
+      "relationshipType": "dependsOn",
+      "spdxId": "SPDXRef:rel-4",
+      "to": [
+        "SPDXRef:dep-5"
+      ],
+      "type": "Relationship"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "from": "SPDXRef:dep-0",
+      "relationshipType": "dependsOn",
+      "spdxId": "SPDXRef:rel-5",
+      "to": [
+        "SPDXRef:dep-6"
+      ],
+      "type": "Relationship"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
       "element": [
         "SPDXRef:SoftwareAgent-1",
         "SPDXRef:Tool-1",
@@ -106,10 +144,14 @@
         "SPDXRef:dep-2",
         "SPDXRef:dep-3",
         "SPDXRef:dep-4",
+        "SPDXRef:dep-5",
+        "SPDXRef:dep-6",
         "SPDXRef:rel-0",
         "SPDXRef:rel-1",
         "SPDXRef:rel-2",
-        "SPDXRef:rel-3"
+        "SPDXRef:rel-3",
+        "SPDXRef:rel-4",
+        "SPDXRef:rel-5"
       ],
       "rootElement": [
         "SPDXRef:dep-0"

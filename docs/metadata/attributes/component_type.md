@@ -18,10 +18,18 @@ This is typically passed to the `attributes` of a `package_metadata` target.
 
 The type tells SBOM consumers what kind of thing the package is. Tools for
 building SBOMs report it as the CycloneDX `component.type`, the SPDX 2.3
-`primaryPackagePurpose` and the SPDX 3.0.1 `software_primaryPurpose`. Only the
-types supported by all of these formats are accepted. When a package does not
-declare one, CycloneDX reports `library` and the SPDX formats report no
-purpose.
+`primaryPackagePurpose` and the SPDX 3.0.1 `software_primaryPurpose`. When a
+package does not declare one, CycloneDX reports `library` and the SPDX formats
+report no purpose.
+
+The types are the CycloneDX component types that also exist in SPDX 3.0.1,
+and `source`. Two of them do not exist in every format:
+
+- `platform`, a runtime environment such as a JDK, is a CycloneDX and
+  SPDX 3.0.1 type. SPDX 2.3 has no purpose for it, so the package is reported
+  without one.
+- `source`, source code, is an SPDX type. CycloneDX has no type for it, so the
+  package is reported as a `file`.
 
 Usage:
 
@@ -59,7 +67,7 @@ Format: the `PackageAttributeInfo` of this rule has `kind`
 | Name  | Description | Default Value |
 | :------------- | :------------- | :------------- |
 | <a id="component_type-name"></a>name |  A unique name for this target.   |  none |
-| <a id="component_type-type"></a>type |  Required. The type of the component, one of `application`, `container`, `device`, `file`, `firmware`, `framework`, `library` or `operating-system`.   |  none |
+| <a id="component_type-type"></a>type |  Required. The type of the component, one of `application`, `container`, `device`, `file`, `firmware`, `framework`, `library`, `operating-system`, `platform` or `source`.   |  none |
 | <a id="component_type-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
 | <a id="component_type-visibility"></a>visibility |  The visibility of this target.   |  `None` |
 

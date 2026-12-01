@@ -463,6 +463,9 @@ build_test(
         ("base_os", "operating-system", "pkg:generic/base-os@12.1"),
         ("bootloader", "firmware", "pkg:generic/bootloader@2.4"),
         ("service", "application", "pkg:generic/service@3.0.0"),
+        # CycloneDX has no source type, and SPDX 2.3 has no platform purpose.
+        ("runtime", "platform", "pkg:generic/runtime@21.0.4"),
+        ("runtime_sources", "source", "pkg:generic/runtime-sources@21.0.4"),
     ]
 ]
 
@@ -474,6 +477,8 @@ build_test(
     for name in [
         "base_os",
         "bootloader",
+        "runtime",
+        "runtime_sources",
         "service",
     ]
 ]
@@ -490,6 +495,8 @@ filegroup(
         ":base_os",
         ":bootloader",
         ":image_library",
+        ":runtime",
+        ":runtime_sources",
         ":service",
     ],
     applicable_licenses = [":image_metadata"],

@@ -82,6 +82,39 @@
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:generic/runtime@21.0.4",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "runtime",
+      "versionInfo": "21.0.4"
+    },
+    {
+      "SPDXID": "SPDXRef-dep-5",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:generic/runtime-sources@21.0.4",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "runtime-sources",
+      "primaryPackagePurpose": "SOURCE",
+      "versionInfo": "21.0.4"
+    },
+    {
+      "SPDXID": "SPDXRef-dep-6",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
           "referenceLocator": "pkg:generic/service@3.0.0",
           "referenceType": "purl"
         }
@@ -112,6 +145,16 @@
     },
     {
       "relatedSpdxElement": "SPDXRef-dep-4",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-dep-0"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-dep-5",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-dep-0"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-dep-6",
       "relationshipType": "DEPENDS_ON",
       "spdxElementId": "SPDXRef-dep-0"
     },
