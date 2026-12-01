@@ -35,7 +35,7 @@ config_setting(
 # a component does not declare a `component_type` attribute, instead of
 # reporting the format's fallback (`library` in CycloneDX, no purpose in SPDX).
 # Opt in per-invocation with:
-#   bazel build //some:target --//sbom:strict_component_types
+#   bazel build //some:target --@supply_chain_tools//sbom:strict_component_types
 bool_flag(
     name = "strict_component_types",
     build_setting_default = False,
@@ -44,7 +44,7 @@ bool_flag(
 # Disabled by default: prints a warning listing the components that do not
 # declare a `component_type` attribute when generating a CycloneDX report. The
 # list can be very long, so it is opt-in:
-#   bazel build //some:target --//sbom:verbose_component_types
+#   bazel build //some:target --@supply_chain_tools//sbom:verbose_component_types
 bool_flag(
     name = "verbose_component_types",
     build_setting_default = False,
