@@ -9,12 +9,15 @@ bazel_dep(
 )
 bazel_dep(
     name = "rules_go",
-    version = "0.60.0",
+    version = "0.65.0",
 )
 bazel_dep(
     name = "gazelle",
-    version = "0.47.0",
+    version = "0.54.0",
 )
+
+go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
+go_sdk.from_file(go_mod = "//:go.mod")
 
 go_deps = use_extension("@gazelle//:extensions.bzl", "go_deps")
 go_deps.from_file(go_mod = "//:go.mod")
@@ -24,9 +27,4 @@ use_repo(
     "com_github_package_url_packageurl_go",
     "com_github_spdx_tools_golang",
     "com_github_stretchr_testify",
-)
-
-local_path_override(
-    module_name = "package_metadata",
-    path = "../../metadata",
 )

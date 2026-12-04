@@ -9,7 +9,7 @@ Public API of `@package_metadata`.
 <pre>
 load("@package_metadata//:defs.bzl", "PackageAttributeInfo")
 
-PackageAttributeInfo(<a href="#PackageAttributeInfo-kind">kind</a>, <a href="#PackageAttributeInfo-attributes">attributes</a>, <a href="#PackageAttributeInfo-files">files</a>)
+PackageAttributeInfo(<a href="#PackageAttributeInfo-kind">kind</a>, <a href="#PackageAttributeInfo-attributes">attributes</a>, <a href="#PackageAttributeInfo-files">files</a>, <a href="#PackageAttributeInfo-allow_multiple">allow_multiple</a>)
 </pre>
 
 Provider for declaring a single attribute of a Bazel package (e.g., the license
@@ -27,6 +27,7 @@ provided by `@package_metadata`.
 | <a id="PackageAttributeInfo-kind"></a>kind | The identifier of the attribute.<br><br>This should generally be in reverse DNS format (e.g., `com.example.foo`). | none |
 | <a id="PackageAttributeInfo-attributes"></a>attributes | The [File](https://bazel.build/rules/lib/builtins/File) containing the attributes.<br><br>The format of this file depends on the `kind` of attribute. Please consult the documentation of the attribute (e.g., `license` documents the JSON object it writes). | none |
 | <a id="PackageAttributeInfo-files"></a>files | A [depset](https://bazel.build/rules/lib/builtins/depset) of [File](https://bazel.build/rules/lib/builtins/File)s containing information about this attribute. | `[]` |
+| <a id="PackageAttributeInfo-allow_multiple"></a>allow_multiple | Whether a `package_metadata` target may declare more than one attribute of this `kind`. Defaults to `False`.<br><br>If `False`, declaring two attributes of this `kind` on the same `package_metadata` fails the build. If `True`, all of them are recorded, in the order they were declared, and consumers are expected to handle a list of `attributes` files for this `kind` (e.g., a `patch` attribute declared once per patch). | `False` |
 
 
 <a id="PackageMetadataInfo"></a>
@@ -172,12 +173,14 @@ a JSON object, encoded as UTF-8 and written without insignificant whitespace
 
 | Field | Description |
 | :---- | :---------- |
-| `attributes` | The declared `attributes`, keyed by the `kind` of their `PackageAttributeInfo`. Values are the paths of the `attributes` files, relative to the execution root. |
+| `attributes` | The declared `attributes`, keyed by the `kind` of their `PackageAttributeInfo`. Values are the paths of the `attributes` files, relative to the execution root, or an array of such paths for kinds with `allow_multiple`. |
 | `label` | The label of this `package_metadata` target. |
 | `purl` | The `purl` of this target, verbatim. |
 
-Since `attributes` is keyed by `kind`, declaring two attributes of the same
-`kind` on one target is not meaningful — only one of them is recorded.
+Declaring two attributes of the same `kind` on one target fails the build,
+unless the `PackageAttributeInfo` sets `allow_multiple`. In that case the
+value for that `kind` is a JSON array of paths, in declaration order, instead
+of a single string.
 
 
 **PARAMETERS**
@@ -212,12 +215,14 @@ Example:
 
 ```starlark
 load("@package_metadata//common:common.bzl", "package_metadata_common")
+load("@package_metadata//providers:package_attribute_info.bzl", "PackageAttributeInfo")
+load("@package_metadata//purl:purl.bzl", "purl")
 
 def _my_rule_impl(ctx):
     info = package_metadata_common.create_package_metadata(
         actions = ctx.actions,
         label = ctx.label,
-        purl = "pkg:npm/my-package@1.0.0",
+        purl = purl.builder().type("npm").name("my-package").version("1.0.0").build(),
         attributes = [a[PackageAttributeInfo] for a in ctx.attr.attributes],
     )
     return [info]
@@ -231,13 +236,202 @@ def _my_rule_impl(ctx):
 | :------------- | :------------- | :------------- |
 | <a id="package_metadata_common.create_package_metadata-actions"></a>actions |  The [actions](https://bazel.build/rules/lib/builtins/actions) object from the rule context, used to declare and write files.   |  none |
 | <a id="package_metadata_common.create_package_metadata-label"></a>label |  The [Label](https://bazel.build/rules/lib/builtins/Label) of the target being processed.   |  none |
-| <a id="package_metadata_common.create_package_metadata-purl"></a>purl |  A string containing the [PURL](https://github.com/package-url/purl-spec) uniquely identifying this package (e.g., "pkg:npm/lodash@4.17.21").   |  none |
-| <a id="package_metadata_common.create_package_metadata-attributes"></a>attributes |  A list of `PackageAttributeInfo` providers representing package attributes (e.g., source location, license). Defaults to an empty list.   |  `[]` |
+| <a id="package_metadata_common.create_package_metadata-purl"></a>purl |  A string containing the [PURL](https://github.com/package-url/purl-spec) uniquely identifying this package (e.g., "pkg:npm/lodash@4.17.21"). Typically constructed with `purl.builder` or `purl.bazel`.   |  none |
+| <a id="package_metadata_common.create_package_metadata-attributes"></a>attributes |  A list of `PackageAttributeInfo` providers representing package attributes (e.g., source location, license). Defaults to an empty list. Attributes sharing a `kind` are only allowed if their `allow_multiple` is set; they are then emitted as a list of paths, otherwise the build fails.   |  `[]` |
 
 **RETURNS**
 
 A `PackageMetadataInfo` provider containing the generated metadata file and
   transitive files from all attributes.
+
+
+<a id="package_metadata_common.get_package_metadata"></a>
+
+## package_metadata_common.get_package_metadata
+
+<pre>
+load("@package_metadata//:defs.bzl", "package_metadata_common")
+
+package_metadata_common.get_package_metadata(*, <a href="#package_metadata_common.get_package_metadata-toolchain">toolchain</a>, <a href="#package_metadata_common.get_package_metadata-label">label</a>, <a href="#package_metadata_common.get_package_metadata-package_metadata">package_metadata</a>)
+</pre>
+
+Returns the `PackageMetadataInfo` providers that apply to a target.
+
+Metadata declared by a target (usually via its `package_metadata` attribute)
+can be overridden by the consumer of a module, e.g., to attach metadata to a
+dependency that does not declare any itself. Such overrides are registered as
+`PackageMetadataOverrideInfo` providers on the `package_metadata` toolchain,
+each of them declaring the set of packages it applies to.
+
+This function resolves both sources into the metadata to use for `label`: if
+any override on `toolchain` matches `label`, the metadata of all matching
+overrides is returned and the metadata declared by the target itself is
+ignored. Otherwise, `package_metadata` is returned unchanged.
+
+Example:
+
+```starlark
+load("@package_metadata//common:common.bzl", "package_metadata_common")
+load("@package_metadata//providers:package_metadata_info.bzl", "PackageMetadataInfo")
+
+_TOOLCHAIN_TYPE = "@package_metadata//toolchains:toolchain_type"
+
+def _my_rule_impl(ctx):
+    metadata = package_metadata_common.get_package_metadata(
+        toolchain = ctx.toolchains[_TOOLCHAIN_TYPE],
+        label = ctx.label,
+        package_metadata = [m[PackageMetadataInfo] for m in ctx.attr.package_metadata],
+    )
+    # ...
+
+my_rule = rule(
+    implementation = _my_rule_impl,
+    attrs = {
+        "package_metadata": attr.label_list(
+            providers = [PackageMetadataInfo],
+        ),
+    },
+    toolchains = [
+        config_common.toolchain_type(_TOOLCHAIN_TYPE, mandatory = False),
+    ],
+)
+```
+
+
+**PARAMETERS**
+
+
+| Name  | Description | Default Value |
+| :------------- | :------------- | :------------- |
+| <a id="package_metadata_common.get_package_metadata-toolchain"></a>toolchain |  The resolved `package_metadata` [toolchain](https://bazel.build/extending/toolchains), whose `package_metadata` field is a `PackageMetadataToolchainInfo` provider declaring the registered overrides. May be `None` if the toolchain is optional and was not resolved, in which case no overrides are applied.   |  none |
+| <a id="package_metadata_common.get_package_metadata-label"></a>label |  The [Label](https://bazel.build/rules/lib/builtins/Label) of the target to look up metadata for. It is matched against the packages each override applies to.   |  none |
+| <a id="package_metadata_common.get_package_metadata-package_metadata"></a>package_metadata |  A list of `PackageMetadataInfo` providers declared by the target itself, used if no override applies to `label`.   |  none |
+
+**RETURNS**
+
+A list of `PackageMetadataInfo` providers: the metadata of all overrides
+  matching `label`, or `package_metadata` if there is no such override.
+
+
+<a id="package_metadata_toolchain"></a>
+
+## package_metadata_toolchain
+
+<pre>
+load("@package_metadata//:defs.bzl", "package_metadata_toolchain")
+
+package_metadata_toolchain(*, <a href="#package_metadata_toolchain-name">name</a>, <a href="#package_metadata_toolchain-overrides">overrides</a>, <a href="#package_metadata_toolchain-visibility">visibility</a>, <a href="#package_metadata_toolchain-tags">tags</a>)
+</pre>
+
+Rule for declaring the `package_metadata` toolchain.
+
+The toolchain carries the consumer-side configuration of
+`package_metadata`: the `PackageMetadataOverrideInfo` providers of all
+`overrides` that the consumer of a module wants to apply to the build.
+
+Consumers do not read the toolchain directly. They declare it, register it
+with `register_toolchains`, and rule implementations resolve the metadata of
+a target with `package_metadata_common.get_package_metadata`, which consults
+the registered `overrides` before falling back to the metadata a target
+declares itself.
+
+Usage:
+
+```starlark
+# metadata/overrides/BUILD.bazel
+load("@package_metadata_extensions//rules:package_metadata_override.bzl", "package_metadata_override")
+
+package_metadata_override(
+    name = "legacy_dep_metadata",
+    metadata = ":legacy_dep_package_metadata",
+    targets = ["@legacy_dep//..."],
+    visibility = ["//metadata:__pkg__"],
+)
+```
+
+```starlark
+# metadata/BUILD.bazel
+load("@package_metadata//rules:package_metadata_toolchain.bzl", "package_metadata_toolchain")
+
+package_metadata_toolchain(
+    name = "package_metadata_toolchain",
+    overrides = [
+        "//metadata/overrides:legacy_dep_metadata",
+    ],
+)
+
+toolchain(
+    name = "toolchain",
+    toolchain = ":package_metadata_toolchain",
+    toolchain_type = "@package_metadata//toolchains:toolchain_type",
+)
+```
+
+```starlark
+# MODULE.bazel
+register_toolchains("//metadata:toolchain")
+```
+
+The target provides `PackageMetadataToolchainInfo` as well as
+[ToolchainInfo](https://bazel.build/rules/lib/providers/ToolchainInfo) with
+the same provider in its `package_metadata` field, so it is usable both as
+the `toolchain` of a
+[toolchain](https://bazel.build/reference/be/platforms-and-toolchains#toolchain)
+target and as a plain dependency.
+
+Since the overrides of a build are a property of the build and not of the
+configuration, this target is non-configurable: `overrides` does not accept
+`select`.
+
+Overrides are additive: if more than one override matches a target, the
+metadata of all matching overrides applies to it, in the order they are
+listed in `overrides`, and replaces the metadata the target declares itself.
+No override takes precedence over another. For example, given
+
+```starlark
+package_metadata_override(
+    name = "default",
+    metadata = ":some_dep_package_metadata",
+    targets = ["@some_dep//..."],
+)
+
+package_metadata_override(
+    name = "single",
+    metadata = ":unencumbered_lib_package_metadata",
+    targets = ["@some_dep//lib:unencumbered_lib"],
+)
+
+package_metadata_toolchain(
+    name = "package_metadata_toolchain",
+    overrides = [":default", ":single"],
+)
+```
+
+`@some_dep//lib:unencumbered_lib` has the metadata of both `:default` and
+`:single`. To apply only `:single` to it, exclude it from `:default` with a
+negative pattern:
+
+```starlark
+package_metadata_override(
+    name = "default",
+    metadata = ":some_dep_package_metadata",
+    targets = [
+        "@some_dep//...",
+        "-@some_dep//lib:unencumbered_lib",
+    ],
+)
+```
+
+
+**PARAMETERS**
+
+
+| Name  | Description | Default Value |
+| :------------- | :------------- | :------------- |
+| <a id="package_metadata_toolchain-name"></a>name |  A unique name for this target.   |  none |
+| <a id="package_metadata_toolchain-overrides"></a>overrides |  A list of overrides to apply to the build.<br><br>Each element must be a target providing `PackageMetadataOverrideInfo` (e.g., a `package_metadata_override` target), declaring the metadata to use and the packages it applies to.<br><br>Overrides are additive: if more than one override matches a target, the metadata of all matching overrides applies to it, in the order they are listed here. See above for an example.<br><br>An empty list declares a toolchain that applies no overrides, i.e., all targets keep the metadata they declare themselves.   |  `[]` |
+| <a id="package_metadata_toolchain-visibility"></a>visibility |  The visibility of this target.<br><br>Registering a toolchain does not require it to be visible to the packages it affects, so this is typically left at its default.   |  `None` |
+| <a id="package_metadata_toolchain-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
 
 
 <a id="purl.bazel"></a>
@@ -336,7 +530,7 @@ my_purl = (purl.builder()
     .add_qualifier("classifier", "sources")
     .add_qualifier("repository_url", "https://repo.spring.io/release")
     .build())
-# Result: pkg:maven/org.apache.xmlgraphics/batik-anim@1.9.1?classifier=sources&repository_url=https%3A%2F%2Frepo.spring.io%2Frelease
+# Result: pkg:maven/org.apache.xmlgraphics/batik-anim@1.9.1?classifier=sources&repository_url=https:%2F%2Frepo.spring.io%2Frelease
 ```
 
 Example - Golang with namespace and subpath:

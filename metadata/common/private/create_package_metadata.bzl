@@ -17,12 +17,14 @@ def create_package_metadata(*, actions, label, purl, attributes = []):
 
     ```starlark
     load("@package_metadata//common:common.bzl", "package_metadata_common")
+    load("@package_metadata//providers:package_attribute_info.bzl", "PackageAttributeInfo")
+    load("@package_metadata//purl:purl.bzl", "purl")
 
     def _my_rule_impl(ctx):
         info = package_metadata_common.create_package_metadata(
             actions = ctx.actions,
             label = ctx.label,
-            purl = "pkg:npm/my-package@1.0.0",
+            purl = purl.builder().type("npm").name("my-package").version("1.0.0").build(),
             attributes = [a[PackageAttributeInfo] for a in ctx.attr.attributes],
         )
         return [info]
@@ -35,19 +37,35 @@ def create_package_metadata(*, actions, label, purl, attributes = []):
             target being processed.
         purl: A string containing the [PURL](https://github.com/package-url/purl-spec)
             uniquely identifying this package (e.g., "pkg:npm/lodash@4.17.21").
+            Typically constructed with `purl.builder` or `purl.bazel`.
         attributes: A list of `PackageAttributeInfo` providers representing package
             attributes (e.g., source location, license). Defaults to an empty list.
+            Attributes sharing a `kind` are only allowed if their `allow_multiple`
+            is set; they are then emitted as a list of paths, otherwise the build
+            fails.
 
     Returns:
         A `PackageMetadataInfo` provider containing the generated metadata file and
         transitive files from all attributes.
     """
 
+    attributes_data = {}
+    for attribute in attributes:
+        if getattr(attribute, "allow_multiple", False):
+            values = attributes_data.setdefault(attribute.kind, default = [])
+            if type(values) != type([]):
+                fail("{}: attribute kind '{}' was previously declared with allow_multiple=False".format(label, attribute.kind))
+            values.append(attribute.attributes.path)
+        else:
+            if attribute.kind in attributes_data:
+                fail("{}: attribute kind '{}' can only be declared once, but was declared multiple times".format(label, attribute.kind))
+            attributes_data[attribute.kind] = attribute.attributes.path
+
     metadata = actions.declare_file("{}.package-metadata.json".format(label.name))
     actions.write(
         output = metadata,
         content = json.encode({
-            "attributes": {a.kind: a.attributes.path for a in attributes},
+            "attributes": attributes_data,
             "label": str(label),
             "purl": purl,
         }),

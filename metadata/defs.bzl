@@ -8,6 +8,7 @@ load("//providers:package_metadata_toolchain_info.bzl", _PackageMetadataToolchai
 load("//providers:provenance_info.bzl", _ProvenanceInfo = "ProvenanceInfo")
 load("//purl:purl.bzl", _purl = "purl")
 load("//rules:package_metadata.bzl", _package_metadata = "package_metadata")
+load("//rules:package_metadata_toolchain.bzl", _package_metadata_toolchain = "package_metadata_toolchain")
 
 visibility("public")
 
@@ -20,6 +21,7 @@ ProvenanceInfo = _ProvenanceInfo
 
 # Rules
 package_metadata = _package_metadata
+package_metadata_toolchain = _package_metadata_toolchain
 
 # Utils
 package_metadata_common = _package_metadata_common
