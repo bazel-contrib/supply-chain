@@ -66,11 +66,11 @@ _patch = rule(
         "description": attr.string(
             mandatory = True,
         ),
-        "integrity": attr.string_list(
-            mandatory = True,
-        ),
         "file": attr.label(
             allow_single_file = True,
+        ),
+        "integrity": attr.string_list(
+            mandatory = True,
         ),
         "resolves": attr.string_list(),
         "type": attr.string(
