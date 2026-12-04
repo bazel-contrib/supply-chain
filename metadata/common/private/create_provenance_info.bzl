@@ -95,8 +95,6 @@ def create_provenance_info(*, actions, label, type, package_metadata = []):
         content = json.encode(content),
     )
 
-    print(json.encode(content))
-
     return ProvenanceInfo(
         provenance = provenance,
         files = files,
