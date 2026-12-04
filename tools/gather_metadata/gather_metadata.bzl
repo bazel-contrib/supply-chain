@@ -57,7 +57,7 @@ def _gather_metadata_info_impl(target, ctx):
             # TODO(yannic): Add when toolchain type is defined.
             toolchain = None,
             label = target.label,
-            package_metadata = [m[PackageMetadataInfo] for m in ctx.rule.attr.package_metadata],
+            package_metadata = [m[PackageMetadataInfo] for m in getattr(ctx.rule.attr, "package_metadata" if hasattr(ctx.rule.attr, "package_metadata") else "applicable_licenses")],
         ),
     )
     outputs.append(provenance_info)
