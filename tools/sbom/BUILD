@@ -32,8 +32,8 @@ config_setting(
 )
 
 # Disabled by default: fails analysis of an `sbom` when the package metadata of
-# a component does not declare a `component_type` attribute, instead of
-# reporting the format's fallback (`library` in CycloneDX, no purpose in SPDX).
+# a component does not declare a `component_type` attribute with both an
+# `spdx` and a `cyclonedx` type, instead of reporting the format's fallback (`library` in CycloneDX, no purpose in SPDX).
 # Opt in per-invocation with:
 #   bazel build //some:target --@supply_chain_tools//sbom:strict_component_types
 bool_flag(
@@ -42,7 +42,7 @@ bool_flag(
 )
 
 # Disabled by default: prints a warning listing the components that do not
-# declare a `component_type` attribute when generating a CycloneDX report. The
+# declare a `cyclonedx` component type when generating a CycloneDX report. The
 # list can be very long, so it is opt-in:
 #   bazel build //some:target --@supply_chain_tools//sbom:verbose_component_types
 bool_flag(

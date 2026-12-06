@@ -92,7 +92,7 @@ The embedded content makes the report self-contained but makes it larger, and di
         ),
         "_verbose_component_types": attr.label(
             default = "//sbom:verbose_component_types",
-            doc = "Whether to warn about components that do not declare a `component_type` attribute. See //sbom:verbose_component_types.",
+            doc = "Whether to warn about components that do not declare a `cyclonedx` type in their `component_type` attribute. See //sbom:verbose_component_types.",
         ),
     },
     toolchains = ["//sbom:cyclonedx_validator_toolchain_type"],

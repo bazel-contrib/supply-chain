@@ -7,27 +7,68 @@ visibility("public")
 # The `kind` of the `PackageAttributeInfo` provided by `component_type` targets.
 KIND = "build.bazel.attribute.component_type"
 
-# The CycloneDX `component.type` values that also exist as SPDX 3.0.1
-# `software_primaryPurpose` values, and `source`, which CycloneDX does not have.
-# The formats that lack one of them report it differently; see `component_type`.
-TYPES = [
+# The SPDX 3.0.1 `SoftwarePurpose` entries, see
+# https://spdx.github.io/spdx-spec/v3.0.1/model/Software/Vocabularies/SoftwarePurpose/
+SPDX_TYPES = [
     "application",
+    "archive",
+    "bom",
+    "configuration",
     "container",
+    "data",
     "device",
+    "deviceDriver",
+    "diskImage",
+    "documentation",
+    "evidence",
+    "executable",
     "file",
+    "filesystemImage",
     "firmware",
     "framework",
+    "install",
     "library",
-    "operating-system",
+    "manifest",
+    "model",
+    "module",
+    "operatingSystem",
+    "other",
+    "patch",
     "platform",
+    "requirement",
     "source",
+    "specification",
+    "test",
+]
+
+# The CycloneDX 1.6 `component.type` values, see
+# https://github.com/CycloneDX/specification/blob/master/schema/bom-1.6.schema.json
+CYCLONEDX_TYPES = [
+    "application",
+    "framework",
+    "library",
+    "container",
+    "platform",
+    "operating-system",
+    "device",
+    "device-driver",
+    "firmware",
+    "file",
+    "machine-learning-model",
+    "data",
+    "cryptographic-asset",
 ]
 
 def _component_type_impl(ctx):
     output = ctx.actions.declare_file("{}.package-attribute.json".format(ctx.attr.name))
+    value = {}
+    if ctx.attr.spdx:
+        value["spdx"] = ctx.attr.spdx
+    if ctx.attr.cyclonedx:
+        value["cyclonedx"] = ctx.attr.cyclonedx
     ctx.actions.write(
         output = output,
-        content = json.encode(ctx.attr.type),
+        content = json.encode(value),
     )
     return [
         DefaultInfo(
@@ -44,10 +85,8 @@ def _component_type_impl(ctx):
 _component_type = rule(
     implementation = _component_type_impl,
     attrs = {
-        "type": attr.string(
-            mandatory = True,
-            values = TYPES,
-        ),
+        "spdx": attr.string(values = SPDX_TYPES),
+        "cyclonedx": attr.string(values = CYCLONEDX_TYPES),
     },
 )
 
@@ -56,7 +95,8 @@ def component_type(
         *,
         # `_component_type` attributes.
         name,
-        type,
+        spdx = None,
+        cyclonedx = None,
         # Common attributes (subset since this target is non-configurable).
         tags = None,
         visibility = None):
@@ -64,20 +104,19 @@ def component_type(
 
     This is typically passed to the `attributes` of a `package_metadata` target.
 
-    The type tells SBOM consumers what kind of thing the package is. Tools for
-    building SBOMs report it as the CycloneDX `component.type`, the SPDX 2.3
-    `primaryPackagePurpose` and the SPDX 3.0.1 `software_primaryPurpose`. When a
-    package does not declare one, CycloneDX reports `library` and the SPDX formats
-    report no purpose.
+    The type tells SBOM consumers what kind of thing the package is. SPDX and
+    CycloneDX have different vocabularies, so each is declared on its own, with
+    the spelling of its specification. Tools for building SBOMs report `spdx` as
+    the SPDX 3.0.1 `software_primaryPurpose` and the SPDX 2.3
+    `primaryPackagePurpose`, and `cyclonedx` as the CycloneDX
+    `component.type`. A format whose type is not declared gets its fallback:
+    CycloneDX reports `library`, because it requires a type, and the SPDX formats
+    report no purpose, since it is optional there.
 
-    The types are the CycloneDX component types that also exist in SPDX 3.0.1,
-    and `source`. Two of them do not exist in every format:
-
-    - `platform`, a runtime environment such as a JDK, is a CycloneDX and
-      SPDX 3.0.1 type. SPDX 2.3 has no purpose for it, so the package is reported
-      without one.
-    - `source`, source code, is an SPDX type. CycloneDX has no type for it, so the
-      package is reported as a `file`.
+    SPDX 2.3 only has the purposes `APPLICATION`, `ARCHIVE`, `CONTAINER`,
+    `DEVICE`, `FILE`, `FIRMWARE`, `FRAMEWORK`, `INSTALL`, `LIBRARY`,
+    `OPERATING-SYSTEM`, `OTHER` and `SOURCE`: the other `spdx` types are reported
+    as `OTHER` in SPDX 2.3.
 
     Usage:
 
@@ -90,37 +129,42 @@ def component_type(
         attributes = [
             ":component_type",
         ],
-        purl = "pkg:oci/my-image?repository_url=registry.example.com%2Fmy-image",
+        purl = "pkg:generic/base-os@12.1",
         visibility = ["//visibility:public"],
     )
 
     component_type(
         name = "component_type",
-        type = "container",
+        cyclonedx = "operating-system",
+        spdx = "operatingSystem",
     )
     ```
 
     Format: the `PackageAttributeInfo` of this rule has `kind`
-    `build.bazel.attribute.component_type`, and its `attributes` file holds the
-    `type` as a JSON string, written without insignificant whitespace:
+    `build.bazel.attribute.component_type`, and its `attributes` file holds a JSON
+    object with the declared types, written without insignificant whitespace and
+    with the keys sorted:
 
     ```json
-    "container"
+    {"cyclonedx":"operating-system","spdx":"operatingSystem"}
     ```
 
     Args:
       name: A unique name for this target.
-      type: Required. The type of the component, one of `application`,
-        `container`, `device`, `file`, `firmware`, `framework`, `library`,
-        `operating-system`, `platform` or `source`.
+      spdx: The SPDX 3.0.1 software purpose of the component, one of `application`, `archive`, `bom`, `configuration`, `container`, `data`, `device`, `deviceDriver`, `diskImage`, `documentation`, `evidence`, `executable`, `file`, `filesystemImage`, `firmware`, `framework`, `install`, `library`, `manifest`, `model`, `module`, `operatingSystem`, `other`, `patch`, `platform`, `requirement`, `source`, `specification` or `test`.
+      cyclonedx: The CycloneDX 1.6 type of the component, one of `application`, `framework`, `library`, `container`, `platform`, `operating-system`, `device`, `device-driver`, `firmware`, `file`, `machine-learning-model`, `data` or `cryptographic-asset`.
       tags: A list of arbitrary tags to apply to this target.
       visibility: The visibility of this target.
     """
 
+    if not spdx and not cyclonedx:
+        fail("component_type {} must declare an spdx or a cyclonedx type".format(name))
+
     _component_type(
         # `_component_type` attributes.
         name = name,
-        type = type,
+        spdx = spdx,
+        cyclonedx = cyclonedx,
 
         # Common attributes.
         tags = tags,

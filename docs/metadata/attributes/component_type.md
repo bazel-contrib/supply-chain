@@ -9,27 +9,26 @@ Declares rule `component_type`.
 <pre>
 load("@package_metadata//attributes:component_type.bzl", "component_type")
 
-component_type(*, <a href="#component_type-name">name</a>, <a href="#component_type-type">type</a>, <a href="#component_type-tags">tags</a>, <a href="#component_type-visibility">visibility</a>)
+component_type(*, <a href="#component_type-name">name</a>, <a href="#component_type-spdx">spdx</a>, <a href="#component_type-cyclonedx">cyclonedx</a>, <a href="#component_type-tags">tags</a>, <a href="#component_type-visibility">visibility</a>)
 </pre>
 
 Rule for declaring the component type of a package or target.
 
 This is typically passed to the `attributes` of a `package_metadata` target.
 
-The type tells SBOM consumers what kind of thing the package is. Tools for
-building SBOMs report it as the CycloneDX `component.type`, the SPDX 2.3
-`primaryPackagePurpose` and the SPDX 3.0.1 `software_primaryPurpose`. When a
-package does not declare one, CycloneDX reports `library` and the SPDX formats
-report no purpose.
+The type tells SBOM consumers what kind of thing the package is. SPDX and
+CycloneDX have different vocabularies, so each is declared on its own, with
+the spelling of its specification. Tools for building SBOMs report `spdx` as
+the SPDX 3.0.1 `software_primaryPurpose` and the SPDX 2.3
+`primaryPackagePurpose`, and `cyclonedx` as the CycloneDX
+`component.type`. A format whose type is not declared gets its fallback:
+CycloneDX reports `library`, because it requires a type, and the SPDX formats
+report no purpose, since it is optional there.
 
-The types are the CycloneDX component types that also exist in SPDX 3.0.1,
-and `source`. Two of them do not exist in every format:
-
-- `platform`, a runtime environment such as a JDK, is a CycloneDX and
-  SPDX 3.0.1 type. SPDX 2.3 has no purpose for it, so the package is reported
-  without one.
-- `source`, source code, is an SPDX type. CycloneDX has no type for it, so the
-  package is reported as a `file`.
+SPDX 2.3 only has the purposes `APPLICATION`, `ARCHIVE`, `CONTAINER`,
+`DEVICE`, `FILE`, `FIRMWARE`, `FRAMEWORK`, `INSTALL`, `LIBRARY`,
+`OPERATING-SYSTEM`, `OTHER` and `SOURCE`: the other `spdx` types are reported
+as `OTHER` in SPDX 2.3.
 
 Usage:
 
@@ -42,22 +41,24 @@ package_metadata(
     attributes = [
         ":component_type",
     ],
-    purl = "pkg:oci/my-image?repository_url=registry.example.com%2Fmy-image",
+    purl = "pkg:generic/base-os@12.1",
     visibility = ["//visibility:public"],
 )
 
 component_type(
     name = "component_type",
-    type = "container",
+    cyclonedx = "operating-system",
+    spdx = "operatingSystem",
 )
 ```
 
 Format: the `PackageAttributeInfo` of this rule has `kind`
-`build.bazel.attribute.component_type`, and its `attributes` file holds the
-`type` as a JSON string, written without insignificant whitespace:
+`build.bazel.attribute.component_type`, and its `attributes` file holds a JSON
+object with the declared types, written without insignificant whitespace and
+with the keys sorted:
 
 ```json
-"container"
+{"cyclonedx":"operating-system","spdx":"operatingSystem"}
 ```
 
 
@@ -67,7 +68,8 @@ Format: the `PackageAttributeInfo` of this rule has `kind`
 | Name  | Description | Default Value |
 | :------------- | :------------- | :------------- |
 | <a id="component_type-name"></a>name |  A unique name for this target.   |  none |
-| <a id="component_type-type"></a>type |  Required. The type of the component, one of `application`, `container`, `device`, `file`, `firmware`, `framework`, `library`, `operating-system`, `platform` or `source`.   |  none |
+| <a id="component_type-spdx"></a>spdx |  The SPDX 3.0.1 software purpose of the component, one of `application`, `archive`, `bom`, `configuration`, `container`, `data`, `device`, `deviceDriver`, `diskImage`, `documentation`, `evidence`, `executable`, `file`, `filesystemImage`, `firmware`, `framework`, `install`, `library`, `manifest`, `model`, `module`, `operatingSystem`, `other`, `patch`, `platform`, `requirement`, `source`, `specification` or `test`.   |  `None` |
+| <a id="component_type-cyclonedx"></a>cyclonedx |  The CycloneDX 1.6 type of the component, one of `application`, `framework`, `library`, `container`, `platform`, `operating-system`, `device`, `device-driver`, `firmware`, `file`, `machine-learning-model`, `data` or `cryptographic-asset`.   |  `None` |
 | <a id="component_type-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
 | <a id="component_type-visibility"></a>visibility |  The visibility of this target.   |  `None` |
 
