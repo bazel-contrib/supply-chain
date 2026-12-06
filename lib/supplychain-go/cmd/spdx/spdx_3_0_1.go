@@ -111,10 +111,10 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 		if err != nil {
 			return fmt.Errorf("error reading component type of %s: %w", node.Label, err)
 		}
-		if componentType != "" {
-			purpose, ok := softwarePurposes[componentType]
+		if componentType.SPDX != "" {
+			purpose, ok := softwarePurposes[componentType.SPDX]
 			if !ok {
-				return fmt.Errorf("unsupported component type %q of %s", componentType, node.Label)
+				return fmt.Errorf("unsupported spdx component type %q of %s", componentType.SPDX, node.Label)
 			}
 			pkg.PrimaryPurpose = purpose
 		}
@@ -307,17 +307,36 @@ func originatedBy(purlType, namespace string) spdx.AgentList {
 	return nil
 }
 
-// softwarePurposes maps the component types to the SPDX 3.0.1 software
-// purposes.
+// softwarePurposes maps the values of the spdx component type to the
+// SPDX 3.0.1 software purposes.
 var softwarePurposes = map[string]spdx.SoftwarePurpose{
-	"application":      spdx.SoftwarePurpose_Application,
-	"container":        spdx.SoftwarePurpose_Container,
-	"device":           spdx.SoftwarePurpose_Device,
-	"file":             spdx.SoftwarePurpose_File,
-	"firmware":         spdx.SoftwarePurpose_Firmware,
-	"framework":        spdx.SoftwarePurpose_Framework,
-	"library":          spdx.SoftwarePurpose_Library,
-	"operating-system": spdx.SoftwarePurpose_OperatingSystem,
-	"platform":         spdx.SoftwarePurpose_Platform,
-	"source":           spdx.SoftwarePurpose_Source,
+	"application":     spdx.SoftwarePurpose_Application,
+	"archive":         spdx.SoftwarePurpose_Archive,
+	"bom":             spdx.SoftwarePurpose_Bom,
+	"configuration":   spdx.SoftwarePurpose_Configuration,
+	"container":       spdx.SoftwarePurpose_Container,
+	"data":            spdx.SoftwarePurpose_Data,
+	"device":          spdx.SoftwarePurpose_Device,
+	"deviceDriver":    spdx.SoftwarePurpose_DeviceDriver,
+	"diskImage":       spdx.SoftwarePurpose_DiskImage,
+	"documentation":   spdx.SoftwarePurpose_Documentation,
+	"evidence":        spdx.SoftwarePurpose_Evidence,
+	"executable":      spdx.SoftwarePurpose_Executable,
+	"file":            spdx.SoftwarePurpose_File,
+	"filesystemImage": spdx.SoftwarePurpose_FilesystemImage,
+	"firmware":        spdx.SoftwarePurpose_Firmware,
+	"framework":       spdx.SoftwarePurpose_Framework,
+	"install":         spdx.SoftwarePurpose_Install,
+	"library":         spdx.SoftwarePurpose_Library,
+	"manifest":        spdx.SoftwarePurpose_Manifest,
+	"model":           spdx.SoftwarePurpose_Model,
+	"module":          spdx.SoftwarePurpose_Module,
+	"operatingSystem": spdx.SoftwarePurpose_OperatingSystem,
+	"other":           spdx.SoftwarePurpose_Other,
+	"patch":           spdx.SoftwarePurpose_Patch,
+	"platform":        spdx.SoftwarePurpose_Platform,
+	"requirement":     spdx.SoftwarePurpose_Requirement,
+	"source":          spdx.SoftwarePurpose_Source,
+	"specification":   spdx.SoftwarePurpose_Specification,
+	"test":            spdx.SoftwarePurpose_Test,
 }

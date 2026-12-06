@@ -28,7 +28,7 @@ func main() {
 	flag.StringVar(&serialNumberPath, "serial_number_file", "", "Optional path to a file holding the BOM serialNumber, in urn:uuid form. It should be unique to each generated BOM. If unset, the BOM has no serialNumber.")
 	flag.StringVar(&validatorPath, "validator", "", "Optional runfiles path or executable path to the CycloneDX CLI validator.")
 	flag.BoolVar(&embedPatchFiles, "embed_patch_files", true, "Embed the content of the patch files in the pedigree of the packages they patch. Disable it to keep local patches out of the report.")
-	flag.BoolVar(&verboseComponentTypes, "verbose_component_types", false, "Warn about the components that do not declare a component_type attribute.")
+	flag.BoolVar(&verboseComponentTypes, "verbose_component_types", false, "Warn about the components that do not declare a cyclonedx type in their component_type attribute.")
 	flag.Parse()
 
 	if outPath == "" {
@@ -75,8 +75,8 @@ func main() {
 		os.Exit(1)
 	}
 	if verboseComponentTypes && len(untyped) > 0 {
-		fmt.Fprintf(os.Stderr, "WARNING: %d component(s) do not declare a component_type and are reported as %q because CycloneDX requires a type: %s\n"+
-			"Declare one with the component_type attribute of @package_metadata//attributes:component_type.bzl, or build with --@supply_chain_tools//sbom:strict_component_types to fail instead.\n",
+		fmt.Fprintf(os.Stderr, "WARNING: %d component(s) do not declare a cyclonedx component_type and are reported as %q because CycloneDX requires a type: %s\n"+
+			"Declare one with the cyclonedx attribute of @package_metadata//attributes:component_type.bzl, or build with --@supply_chain_tools//sbom:strict_component_types to fail instead.\n",
 			len(untyped), cdx.ComponentTypeLibrary, strings.Join(untyped, ", "))
 	}
 
@@ -253,12 +253,12 @@ func generateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 
 		componentType, err := supplychain.GetComponentTypeAttribute(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading component type of %s: %w", node.Label, err)
+			return cdx.Component{}, fmt.Errorf("error reading component_type of %s: %w", node.Label, err)
 		}
-		if componentType != "" {
-			cdxType, ok := cyclonedxTypes[componentType]
+		if componentType.CycloneDX != "" {
+			cdxType, ok := cyclonedxTypes[componentType.CycloneDX]
 			if !ok {
-				return cdx.Component{}, fmt.Errorf("unsupported component type %q of %s", componentType, node.Label)
+				return cdx.Component{}, fmt.Errorf("unsupported cyclonedx type %q of %s", componentType.CycloneDX, node.Label)
 			}
 			component.Type = cdxType
 		} else {
@@ -470,14 +470,17 @@ func valueOrEmpty[T any](list *[]T) []T {
 // They are the CycloneDX ones, except `source`: CycloneDX has no type for
 // source code, so it is reported as a `file`.
 var cyclonedxTypes = map[string]cdx.ComponentType{
-	"application":      cdx.ComponentTypeApplication,
-	"container":        cdx.ComponentTypeContainer,
-	"device":           cdx.ComponentTypeDevice,
-	"file":             cdx.ComponentTypeFile,
-	"firmware":         cdx.ComponentTypeFirmware,
-	"framework":        cdx.ComponentTypeFramework,
-	"library":          cdx.ComponentTypeLibrary,
-	"operating-system": cdx.ComponentTypeOS,
-	"platform":         cdx.ComponentTypePlatform,
-	"source":           cdx.ComponentTypeFile,
+	"application":            cdx.ComponentTypeApplication,
+	"framework":              cdx.ComponentTypeFramework,
+	"library":                cdx.ComponentTypeLibrary,
+	"container":              cdx.ComponentTypeContainer,
+	"platform":               cdx.ComponentTypePlatform,
+	"operating-system":       cdx.ComponentTypeOS,
+	"device":                 cdx.ComponentTypeDevice,
+	"device-driver":          cdx.ComponentTypeDeviceDriver,
+	"firmware":               cdx.ComponentTypeFirmware,
+	"file":                   cdx.ComponentTypeFile,
+	"machine-learning-model": cdx.ComponentTypeMachineLearningModel,
+	"data":                   cdx.ComponentTypeData,
+	"cryptographic-asset":    cdx.ComponentTypeCryptographicAsset,
 }

@@ -87,14 +87,14 @@ def strict_component_types_test_suite(name, untyped_sbom, typed_sbom):
     Args:
       name: name of the test suite.
       untyped_sbom: an `sbom` target whose graph has a component without a component_type.
-      typed_sbom: an `sbom` target whose components all declare a component_type.
+      typed_sbom: an `sbom` target whose components all declare a component_type with both types.
     """
     _passes_flag_test(name = name + "_flag_set", target_under_test = untyped_sbom)
     _omits_flag_test(name = name + "_flag_unset", target_under_test = untyped_sbom)
 
     _strict_check(
         name = name + "_untyped_check",
-        message = "do not declare a component_type attribute: //sbom/edge_cases:image_library",
+        message = "do not declare a component_type attribute with a spdx type: //sbom/edge_cases:image_library; these components do not declare a component_type attribute with a cyclonedx type: //sbom/edge_cases:image_library",
         sbom = untyped_sbom,
     )
     _strict_check(

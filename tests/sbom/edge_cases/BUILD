@@ -445,12 +445,14 @@ build_test(
     targets = [":malformed_cpe_cyclonedx"],
 )
 
-# Packages declare their component type; one that does not keep the default.
+# Packages declare their component type, in SPDX and CycloneDX; one that does not
+# keeps the defaults.
 [
     [
         component_type(
             name = "{}_type".format(name),
-            type = type,
+            cyclonedx = cyclonedx_type,
+            spdx = spdx_type,
         ),
         package_metadata(
             name = "{}_metadata".format(name),
@@ -458,14 +460,15 @@ build_test(
             purl = purl,
         ),
     ]
-    for name, type, purl in [
-        ("image", "container", "pkg:oci/my-image?repository_url=registry.example.com%2Fmy-image"),
-        ("base_os", "operating-system", "pkg:generic/base-os@12.1"),
-        ("bootloader", "firmware", "pkg:generic/bootloader@2.4"),
-        ("service", "application", "pkg:generic/service@3.0.0"),
-        # CycloneDX has no source type, and SPDX 2.3 has no platform purpose.
-        ("runtime", "platform", "pkg:generic/runtime@21.0.4"),
-        ("runtime_sources", "source", "pkg:generic/runtime-sources@21.0.4"),
+    for name, spdx_type, cyclonedx_type, purl in [
+        ("image", "container", "container", "pkg:oci/my-image?repository_url=registry.example.com%2Fmy-image"),
+        ("base_os", "operatingSystem", "operating-system", "pkg:generic/base-os@12.1"),
+        ("bootloader", "firmware", "firmware", "pkg:generic/bootloader@2.4"),
+        ("service", "application", "application", "pkg:generic/service@3.0.0"),
+        # CycloneDX has no source type, so the sources are a file, and SPDX 2.3 has
+        # no platform purpose.
+        ("runtime", "platform", "platform", "pkg:generic/runtime@21.0.4"),
+        ("runtime_sources", "source", "file", "pkg:generic/runtime-sources@21.0.4"),
     ]
 ]
 
@@ -538,7 +541,7 @@ sbom_golden_test(
     report = ":image_cyclonedx",
 )
 
-# All of its components declare a component_type.
+# All of its components declare a component_type with both types.
 sbom(
     name = "service_sbom",
     target = ":service",

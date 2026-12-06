@@ -81,7 +81,7 @@ def sbom_rule(gathering_aspect):
             ),
             "_strict_component_types": attr.label(
                 default = "//sbom:strict_component_types",
-                doc = "Whether to fail if a component does not declare a `component_type` attribute (see `@package_metadata//attributes:component_type.bzl`). See //sbom:strict_component_types.",
+                doc = "Whether to fail if a component does not declare a `component_type` attribute with both an `spdx` and a `cyclonedx` type (see `@package_metadata//attributes:component_type.bzl`). See //sbom:strict_component_types.",
             ),
             "_sbom_cmd": attr.label(
                 default = "@supply-chain-go//cmd/sbom",

@@ -90,6 +90,7 @@
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "NOASSERTION",
       "name": "runtime",
+      "primaryPackagePurpose": "OTHER",
       "versionInfo": "21.0.4"
     },
     {

@@ -37,7 +37,8 @@ load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
     [
         component_type(
             name = "component_type.{}".format(name),
-            type = type,
+            cyclonedx = cyclonedx,
+            spdx = spdx,
         ),
         diff_test(
             name = "component_type.{}.test".format(name),
@@ -45,11 +46,12 @@ load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
             file2 = "testdata/component_type/{}.json".format(name),
         ),
     ]
-    for name, type in {
-        "valid-1": "container",
-        "valid-2": "operating-system",
-        "valid-3": "platform",
-        "valid-4": "source",
+    for name, (spdx, cyclonedx) in {
+        "valid-1": ("container", "container"),
+        "valid-2": ("operatingSystem", "operating-system"),
+        "valid-3": ("platform", "platform"),
+        "valid-4": ("source", None),
+        "valid-5": (None, "device-driver"),
     }.items()
 ]
 

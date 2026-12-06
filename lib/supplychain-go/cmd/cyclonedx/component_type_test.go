@@ -7,24 +7,30 @@ import (
 )
 
 func TestCyclonedxTypes(t *testing.T) {
+	// The values of `component.type` in the CycloneDX 1.6 schema.
 	for componentType, want := range map[string]cdx.ComponentType{
-		"application":      cdx.ComponentTypeApplication,
-		"container":        cdx.ComponentTypeContainer,
-		"device":           cdx.ComponentTypeDevice,
-		"file":             cdx.ComponentTypeFile,
-		"firmware":         cdx.ComponentTypeFirmware,
-		"framework":        cdx.ComponentTypeFramework,
-		"library":          cdx.ComponentTypeLibrary,
-		"operating-system": cdx.ComponentTypeOS,
-		"platform":         cdx.ComponentTypePlatform,
-		// CycloneDX has no type for source code.
-		"source": cdx.ComponentTypeFile,
+		"application":            cdx.ComponentTypeApplication,
+		"framework":              cdx.ComponentTypeFramework,
+		"library":                cdx.ComponentTypeLibrary,
+		"container":              cdx.ComponentTypeContainer,
+		"platform":               cdx.ComponentTypePlatform,
+		"operating-system":       cdx.ComponentTypeOS,
+		"device":                 cdx.ComponentTypeDevice,
+		"device-driver":          cdx.ComponentTypeDeviceDriver,
+		"firmware":               cdx.ComponentTypeFirmware,
+		"file":                   cdx.ComponentTypeFile,
+		"machine-learning-model": cdx.ComponentTypeMachineLearningModel,
+		"data":                   cdx.ComponentTypeData,
+		"cryptographic-asset":    cdx.ComponentTypeCryptographicAsset,
 	} {
 		if got, ok := cyclonedxTypes[componentType]; !ok || got != want {
 			t.Errorf("cyclonedxTypes[%q] = %q, %v; want %q", componentType, got, ok, want)
 		}
+		if string(want) != componentType {
+			t.Errorf("%q is not the CycloneDX spelling of %q", componentType, want)
+		}
 	}
-	if len(cyclonedxTypes) != 10 {
-		t.Errorf("cyclonedxTypes has %d entries, want 10", len(cyclonedxTypes))
+	if len(cyclonedxTypes) != 13 {
+		t.Errorf("cyclonedxTypes has %d entries, want 13", len(cyclonedxTypes))
 	}
 }

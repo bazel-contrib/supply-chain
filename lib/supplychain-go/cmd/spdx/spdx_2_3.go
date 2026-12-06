@@ -128,10 +128,10 @@ func GenerateDocument23(graph sbom.GraphConfig, classifications sbom.Classificat
 		if err != nil {
 			return nil, fmt.Errorf("error reading component type of %s: %w", node.Label, err)
 		}
-		if componentType != "" {
-			purpose, ok := primaryPackagePurposes[componentType]
+		if componentType.SPDX != "" {
+			purpose, ok := primaryPackagePurposes[componentType.SPDX]
 			if !ok {
-				return nil, fmt.Errorf("unsupported component type %q of %s", componentType, node.Label)
+				return nil, fmt.Errorf("unsupported spdx component type %q of %s", componentType.SPDX, node.Label)
 			}
 			pkg.PrimaryPackagePurpose = purpose
 		}
@@ -253,18 +253,37 @@ func GenerateDocument23(graph sbom.GraphConfig, classifications sbom.Classificat
 	return &doc, nil
 }
 
-// primaryPackagePurposes maps the component types to the SPDX 2.3 package
-// purposes, the upper-case component types. SPDX 2.3 has no purpose for a
-// platform, which is reported without one.
+// primaryPackagePurposes maps the values of the spdx component type
+// to the SPDX 2.3 package purposes. SPDX 2.3 has fewer purposes than SPDX 3.0.1:
+// the types without one are mapped to OTHER.
 var primaryPackagePurposes = map[string]string{
-	"application":      "APPLICATION",
-	"container":        "CONTAINER",
-	"device":           "DEVICE",
-	"file":             "FILE",
-	"firmware":         "FIRMWARE",
-	"framework":        "FRAMEWORK",
-	"library":          "LIBRARY",
-	"operating-system": "OPERATING-SYSTEM",
-	"platform":         "",
-	"source":           "SOURCE",
+	"application":     "APPLICATION",
+	"archive":         "ARCHIVE",
+	"bom":             "OTHER",
+	"configuration":   "OTHER",
+	"container":       "CONTAINER",
+	"data":            "OTHER",
+	"device":          "DEVICE",
+	"deviceDriver":    "OTHER",
+	"diskImage":       "OTHER",
+	"documentation":   "OTHER",
+	"evidence":        "OTHER",
+	"executable":      "OTHER",
+	"file":            "FILE",
+	"filesystemImage": "OTHER",
+	"firmware":        "FIRMWARE",
+	"framework":       "FRAMEWORK",
+	"install":         "INSTALL",
+	"library":         "LIBRARY",
+	"manifest":        "OTHER",
+	"model":           "OTHER",
+	"module":          "OTHER",
+	"operatingSystem": "OPERATING-SYSTEM",
+	"other":           "OTHER",
+	"patch":           "OTHER",
+	"platform":        "OTHER",
+	"requirement":     "OTHER",
+	"source":          "SOURCE",
+	"specification":   "OTHER",
+	"test":            "OTHER",
 }
