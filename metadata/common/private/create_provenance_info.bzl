@@ -130,7 +130,7 @@ def create_provenance_info(
     """
 
     if not _TYPES.get(type, False):
-        fail("Unknown type {}. Allowed types: {}", type, sorted(_TYPES.keys()))
+        fail("Unknown type {}. Allowed types: {}".format(type, sorted(_TYPES.keys())))
 
     content = {
         "label": str(label),
