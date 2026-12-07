@@ -10,6 +10,7 @@ go_library(
     name = "provenance",
     srcs = [
         "component_type.go",
+        "dependency_info.go",
         "dependency_type.go",
         "doc.go",
         "provenance_info.go",
@@ -25,7 +26,10 @@ go_library(
 
 go_test(
     name = "provenance_test",
-    srcs = ["provenance_info_test.go"],
+    srcs = [
+        "dependency_info_test.go",
+        "provenance_info_test.go",
+    ],
     embed = [":provenance"],
     deps = [
         "//:supplychain-go",
