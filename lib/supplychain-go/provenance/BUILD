@@ -10,6 +10,7 @@ go_library(
     name = "provenance",
     srcs = [
         "component_type.go",
+        "dependency_type.go",
         "doc.go",
         "provenance_info.go",
     ],
