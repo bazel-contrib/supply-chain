@@ -148,42 +148,42 @@ def create_provenance_info(
             "path": dep.provenance.path,
             "type": "depends_on",
         })
-        files.append(provenance.files)
+        files.append(dep.files)
 
     for dep in contains:
         content["dependencies"].append({
             "path": dep.provenance.path,
             "type": "contains",
         })
-        files.append(provenance.files)
+        files.append(dep.files)
 
     for dep in static_link:
         content["dependencies"].append({
             "path": dep.provenance.path,
             "type": "static_link",
         })
-        files.append(provenance.files)
+        files.append(dep.files)
 
     for dep in dynamic_link:
         content["dependencies"].append({
             "path": dep.provenance.path,
             "type": "dynamic_link",
         })
-        files.append(provenance.files)
+        files.append(dep.files)
 
     for dep in test_dependency:
         content["dependencies"].append({
             "path": dep.provenance.path,
             "type": "test_dependency",
         })
-        files.append(provenance.files)
+        files.append(dep.files)
 
     for dep in dev_dependency:
         content["dependencies"].append({
             "path": dep.provenance.path,
             "type": "dev_dependency",
         })
-        files.append(provenance.files)
+        files.append(dep.files)
 
     provenance = actions.declare_file("{}.provenance.json".format(label.name))
     actions.write(
