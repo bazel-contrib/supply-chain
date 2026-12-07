@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -328,4 +329,156 @@ func TestGetDependenciesStopsEarly(t *testing.T) {
 		break
 	}
 	assert.Equal(t, 1, n)
+}
+
+func TestGetIDExplicit(t *testing.T) {
+	p, err := ReadProvenanceInfo(strings.NewReader(`
+	{
+		"id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+		"label": "@//foo:bar",
+		"type": "library"
+	}
+	`))
+	require.NoError(t, err)
+
+	assert.Equal(t, uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), p.GetID())
+}
+
+func TestGetIDExplicitInvalid(t *testing.T) {
+	cases := []struct {
+		Name string
+		ID   string
+	}{
+		{Name: "not-a-uuid", ID: `"not-a-uuid"`},
+		{Name: "too-short", ID: `"6ba7b810-9dad-11d1-80b4"`},
+		{Name: "wrong-type", ID: `42`},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.Name, func(t *testing.T) {
+			_, err := ReadProvenanceInfo(strings.NewReader(`{"id": ` + tc.ID + `, "label": "@//foo:bar", "type": "library"}`))
+			assert.Error(t, err)
+		})
+	}
+}
+
+func TestGetIDDerived(t *testing.T) {
+	p, err := ReadProvenanceInfo(strings.NewReader(`{"label":"@//a","type":"library"}`))
+	require.NoError(t, err)
+
+	assert.Equal(t, uuid.Version(5), p.GetID().Version())
+	assert.Equal(t, uuid.RFC4122, p.GetID().Variant())
+
+	// Pinned so that changes to the namespace or derivation, which would
+	// change the IDs of all existing provenance files, fail this test.
+	assert.Equal(t, uuid.MustParse("0ef58b2d-e5ee-526e-8caa-7a32d0f89dba"), p.GetID())
+}
+
+func TestGetIDDerivedDeterministic(t *testing.T) {
+	input := provenanceJSON(t, "@//foo:bar", ComponentTypeLibrary, []string{"a.package-metadata.json"})
+
+	p1, err := ReadProvenanceInfo(strings.NewReader(input))
+	require.NoError(t, err)
+	p2, err := ReadProvenanceInfo(strings.NewReader(input))
+	require.NoError(t, err)
+
+	assert.Equal(t, p1.GetID(), p2.GetID())
+}
+
+func TestGetIDDerivedIgnoresSurroundingWhitespace(t *testing.T) {
+	p1, err := ReadProvenanceInfo(strings.NewReader(`{"label":"@//a","type":"library"}`))
+	require.NoError(t, err)
+	p2, err := ReadProvenanceInfo(strings.NewReader("\n  {\"label\":\"@//a\",\"type\":\"library\"}\n\n"))
+	require.NoError(t, err)
+
+	assert.Equal(t, p1.GetID(), p2.GetID())
+}
+
+func TestGetIDDerivedDiffersByContent(t *testing.T) {
+	inputs := map[string]string{
+		"base":             provenanceJSON(t, "@//foo:bar", ComponentTypeLibrary, nil),
+		"label":            provenanceJSON(t, "@//foo:baz", ComponentTypeLibrary, nil),
+		"type":             provenanceJSON(t, "@//foo:bar", ComponentTypeApplication, nil),
+		"package_metadata": provenanceJSON(t, "@//foo:bar", ComponentTypeLibrary, []string{"a.package-metadata.json"}),
+		"dependencies":     `{"label": "@//foo:bar", "type": "library", "dependencies": [{"type": "depends_on", "path": "a.provenance.json"}]}`,
+	}
+
+	ids := map[uuid.UUID]string{}
+	for name, input := range inputs {
+		p, err := ReadProvenanceInfo(strings.NewReader(input))
+		require.NoError(t, err, name)
+
+		if other, ok := ids[p.GetID()]; ok {
+			t.Errorf("%s and %s have the same ID %s", name, other, p.GetID())
+		}
+		ids[p.GetID()] = name
+	}
+}
+
+func TestGetIDExplicitTakesPrecedence(t *testing.T) {
+	derived, err := ReadProvenanceInfo(strings.NewReader(`{"label": "@//foo:bar", "type": "library"}`))
+	require.NoError(t, err)
+
+	explicit, err := ReadProvenanceInfo(strings.NewReader(`{"id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8", "label": "@//foo:bar", "type": "library"}`))
+	require.NoError(t, err)
+
+	assert.Equal(t, uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), explicit.GetID())
+	assert.NotEqual(t, derived.GetID(), explicit.GetID())
+}
+
+func TestWriteProvenanceInfoID(t *testing.T) {
+	p := &provenanceInfo{
+		ID:    uuid.MustParse("6ba7b810-9dad-11d1-80b4-00c04fd430c8"),
+		Label: label.MustParse("@//foo:bar"),
+		Type:  ComponentTypeLibrary,
+	}
+
+	var buf bytes.Buffer
+	require.NoError(t, WriteProvenanceInfo(&buf, p))
+
+	var raw map[string]any
+	require.NoError(t, json.Unmarshal(buf.Bytes(), &raw))
+	assert.Equal(t, "6ba7b810-9dad-11d1-80b4-00c04fd430c8", raw["id"])
+}
+
+func TestWriteProvenanceInfoOmitsNilID(t *testing.T) {
+	p := &provenanceInfo{
+		Label: label.MustParse("@//foo:bar"),
+		Type:  ComponentTypeLibrary,
+	}
+
+	var buf bytes.Buffer
+	require.NoError(t, WriteProvenanceInfo(&buf, p))
+
+	var raw map[string]any
+	require.NoError(t, json.Unmarshal(buf.Bytes(), &raw))
+	assert.NotContains(t, raw, "id")
+}
+
+func TestGetIDStableAcrossRoundTrip(t *testing.T) {
+	cases := map[string]string{
+		"explicit": `{"id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8", "label": "@//foo:bar", "type": "library"}`,
+		"derived":  `{"label": "@//foo:bar", "type": "library"}`,
+	}
+
+	for name, input := range cases {
+		t.Run(name, func(t *testing.T) {
+			first, err := ReadProvenanceInfo(strings.NewReader(input))
+			require.NoError(t, err)
+
+			path := filepath.Join(t.TempDir(), "foo.provenance.json")
+			require.NoError(t, WriteProvenanceInfoToFile(path, first))
+
+			second, err := ReadProvenanceInfoFromFile(path)
+			require.NoError(t, err)
+			assert.Equal(t, first.GetID(), second.GetID())
+
+			// Writing again does not change the ID either.
+			var buf bytes.Buffer
+			require.NoError(t, WriteProvenanceInfo(&buf, second))
+			third, err := ReadProvenanceInfo(&buf)
+			require.NoError(t, err)
+			assert.Equal(t, first.GetID(), third.GetID())
+		})
+	}
 }
