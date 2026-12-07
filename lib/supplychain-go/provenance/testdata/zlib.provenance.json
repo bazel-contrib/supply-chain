@@ -1,0 +1,8 @@
+{
+  "label": "@@zlib+//:zlib",
+  "type": "library",
+  "package_metadata": [
+    "provenance/testdata/zlib.package-metadata.json"
+  ],
+  "dependencies": []
+}

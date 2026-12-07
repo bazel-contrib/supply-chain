@@ -1,0 +1,6 @@
+{
+  "label": "@@gazelle++go_deps+com_github_stretchr_testify//assert:assert",
+  "type": "library",
+  "package_metadata": [],
+  "dependencies": []
+}
