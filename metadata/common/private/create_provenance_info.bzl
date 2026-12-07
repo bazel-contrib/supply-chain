@@ -60,7 +60,7 @@ def create_provenance_info(
         "type": "application",
         "package_metadata": ["path/to/foo.package-metadata.json"],
         "dependencies": [
-            {"type": "static_link", "provenance": "path/to/baz.provenance.json"}
+            {"type": "static_link", "path": "path/to/baz.provenance.json"}
         ]
     }
     ```
@@ -133,55 +133,55 @@ def create_provenance_info(
         fail("Unknown type {}. Allowed types: {}".format(type, sorted(_TYPES.keys())))
 
     content = {
+        "dependencies": [],
         "label": str(label),
         "package_metadata": [],
         "type": type,
-        "dependencies": [],
     }
     files = []
 
     content["package_metadata"].extend([m.metadata.path for m in package_metadata])
     files.extend([m.files for m in package_metadata])
 
-    for provenance in depends_on:
+    for dep in depends_on:
         content["dependencies"].append({
+            "path": dep.provenance.path,
             "type": "depends_on",
-            "provenance": provenance.provenance.path,
         })
         files.append(provenance.files)
 
-    for provenance in contains:
+    for dep in contains:
         content["dependencies"].append({
+            "path": dep.provenance.path,
             "type": "contains",
-            "provenance": provenance.provenance.path,
         })
         files.append(provenance.files)
 
-    for provenance in static_link:
+    for dep in static_link:
         content["dependencies"].append({
+            "path": dep.provenance.path,
             "type": "static_link",
-            "provenance": provenance.provenance.path,
         })
         files.append(provenance.files)
 
-    for provenance in dynamic_link:
+    for dep in dynamic_link:
         content["dependencies"].append({
+            "path": dep.provenance.path,
             "type": "dynamic_link",
-            "provenance": provenance.provenance.path,
         })
         files.append(provenance.files)
 
-    for provenance in test_dependency:
+    for dep in test_dependency:
         content["dependencies"].append({
+            "path": dep.provenance.path,
             "type": "test_dependency",
-            "provenance": provenance.provenance.path,
         })
         files.append(provenance.files)
 
-    for provenance in dev_dependency:
+    for dep in dev_dependency:
         content["dependencies"].append({
+            "path": dep.provenance.path,
             "type": "dev_dependency",
-            "provenance": provenance.provenance.path,
         })
         files.append(provenance.files)
 

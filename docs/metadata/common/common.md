@@ -94,7 +94,7 @@ The generated file has the following shape:
     "type": "application",
     "package_metadata": ["path/to/foo.package-metadata.json"],
     "dependencies": [
-        {"type": "static_link", "provenance": "path/to/baz.provenance.json"}
+        {"type": "static_link", "path": "path/to/baz.provenance.json"}
     ]
 }
 ```
