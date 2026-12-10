@@ -2,6 +2,7 @@
 # See ../golden_test.bzl to update them.
 
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
+load("@package_metadata//attributes:component_type.bzl", "component_type")
 load("@package_metadata//attributes:cpe.bzl", "cpe")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 load("@supply_chain_tools//sbom:cyclonedx.bzl", "cyclonedx")
@@ -442,4 +443,107 @@ cyclonedx_expected_failure(
 build_test(
     name = "malformed_cpe_cyclonedx_test",
     targets = [":malformed_cpe_cyclonedx"],
+)
+
+# Packages declare their component type, in SPDX and CycloneDX; one that does not
+# keeps the defaults.
+[
+    [
+        component_type(
+            name = "{}_type".format(name),
+            cyclonedx = cyclonedx_type,
+            spdx = spdx_type,
+        ),
+        package_metadata(
+            name = "{}_metadata".format(name),
+            attributes = [":{}_type".format(name)],
+            purl = purl,
+        ),
+    ]
+    for name, spdx_type, cyclonedx_type, purl in [
+        ("image", "container", "container", "pkg:oci/my-image?repository_url=registry.example.com%2Fmy-image"),
+        ("base_os", "operatingSystem", "operating-system", "pkg:generic/base-os@12.1"),
+        ("bootloader", "firmware", "firmware", "pkg:generic/bootloader@2.4"),
+        ("service", "application", "application", "pkg:generic/service@3.0.0"),
+        # CycloneDX has no source type, so the sources are a file, and SPDX 2.3 has
+        # no platform purpose.
+        ("runtime", "platform", "platform", "pkg:generic/runtime@21.0.4"),
+        ("runtime_sources", "source", "file", "pkg:generic/runtime-sources@21.0.4"),
+    ]
+]
+
+[
+    filegroup(
+        name = name,
+        applicable_licenses = [":{}_metadata".format(name)],
+    )
+    for name in [
+        "base_os",
+        "bootloader",
+        "runtime",
+        "runtime_sources",
+        "service",
+    ]
+]
+
+# Without a component type, so it is a library.
+filegroup(
+    name = "image_library",
+    applicable_licenses = [":direct_metadata"],
+)
+
+filegroup(
+    name = "image",
+    srcs = [
+        ":base_os",
+        ":bootloader",
+        ":image_library",
+        ":runtime",
+        ":runtime_sources",
+        ":service",
+    ],
+    applicable_licenses = [":image_metadata"],
+)
+
+sbom(
+    name = "image_sbom",
+    target = ":image",
+    visibility = ["//sbom:__pkg__"],
+)
+
+[
+    [
+        spdx(
+            name = "image_{}".format(name),
+            format = format,
+            sbom = ":image_sbom",
+        ),
+        sbom_golden_test(
+            name = "image_{}_golden_test".format(name),
+            golden = "testdata/image_{}.json".format(name),
+            report = ":image_{}".format(name),
+        ),
+    ]
+    for name, format in {
+        "spdx": "json-ld",
+        "spdx_2_3": "json",
+    }.items()
+]
+
+cyclonedx(
+    name = "image_cyclonedx",
+    sbom = ":image_sbom",
+)
+
+sbom_golden_test(
+    name = "image_cyclonedx_golden_test",
+    golden = "testdata/image_cyclonedx.json",
+    report = ":image_cyclonedx",
+)
+
+# All of its components declare a component_type with both types.
+sbom(
+    name = "service_sbom",
+    target = ":service",
+    visibility = ["//sbom:__pkg__"],
 )

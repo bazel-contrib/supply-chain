@@ -39,6 +39,7 @@ go_binary(
 go_test(
     name = "spdx_test",
     srcs = [
+        "component_type_test.go",
         "main_test.go",
         "patch_test.go",
         "spdx_2_3_test.go",
