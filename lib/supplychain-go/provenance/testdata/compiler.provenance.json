@@ -1,0 +1,6 @@
+{
+  "label": "@@rules_go++go_sdk+go_sdk//:go",
+  "type": "application",
+  "package_metadata": [],
+  "dependencies": []
+}

@@ -1,0 +1,12 @@
+{
+  "id": "3f0c9a52-7d1e-4b8a-9c6f-2e5d8b1a4c70",
+  "label": "@@//cmd/app:image",
+  "type": "container",
+  "package_metadata": [],
+  "dependencies": [
+    {
+      "type": "contains",
+      "path": "provenance/testdata/app.provenance.json"
+    }
+  ]
+}

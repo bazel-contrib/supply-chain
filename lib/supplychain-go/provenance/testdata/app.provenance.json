@@ -1,0 +1,23 @@
+{
+  "label": "@@//cmd/app:app",
+  "type": "application",
+  "package_metadata": [],
+  "dependencies": [
+    {
+      "type": "static_link",
+      "path": "provenance/testdata/server.provenance.json"
+    },
+    {
+      "type": "static_link",
+      "path": "provenance/testdata/config.provenance.json"
+    },
+    {
+      "type": "dynamic_link",
+      "path": "provenance/testdata/zlib.provenance.json"
+    },
+    {
+      "type": "dev_dependency",
+      "path": "provenance/testdata/compiler.provenance.json"
+    }
+  ]
+}
