@@ -41,19 +41,12 @@ cyclonedx_validator_toolchain(
     validator = ":%s",
 )
 
-toolchain(
-    name = "toolchain",
-    exec_compatible_with = %s,
-    toolchain = ":toolchain_impl",
-    toolchain_type = "@supply_chain_tools//sbom:cyclonedx_validator_toolchain_type",
-)
-""" % (output, output, str(repository_ctx.attr.constraints)))
+""" % (output, output))
 
 cyclonedx_cli_repository = repository_rule(
     implementation = _cyclonedx_cli_repository_impl,
     attrs = {
         "asset": attr.string(mandatory = True, doc = "CycloneDX CLI release asset name."),
-        "constraints": attr.string_list(mandatory = True, doc = "Exec platform constraints for this asset."),
         "sha256": attr.string(doc = "Optional SHA-256 checksum for the selected CycloneDX CLI asset."),
         "url_template": attr.string(default = "https://github.com/CycloneDX/cyclonedx-cli/releases/download/{version}/{asset}", doc = "URL template for CycloneDX CLI assets. Supports {version} and {asset}."),
         "version": attr.string(default = _CYCLONEDX_CLI_VERSION, doc = "CycloneDX CLI release tag."),
@@ -120,11 +113,6 @@ spdx_validator_toolchain(
     validator = ":validate",
 )
 
-toolchain(
-    name = "toolchain",
-    toolchain = ":toolchain_impl",
-    toolchain_type = "@supply_chain_tools//sbom:spdx_validator_toolchain_type",
-)
 """ % jar)
 
 spdx_tools_java_repository = repository_rule(
@@ -134,6 +122,33 @@ spdx_tools_java_repository = repository_rule(
         "url": attr.string(doc = "Optional full URL for the SPDX tools-java release zip."),
         "version": attr.string(default = _SPDX_TOOLS_JAVA_VERSION, doc = "SPDX tools-java release tag."),
     },
+)
+
+def _validator_toolchains_repository_impl(repository_ctx):
+    # Toolchain resolution loads these declarations for every platform. Keep
+    # them separate from the repositories that download the validator binaries.
+    declarations = ['package(default_visibility = ["//visibility:public"])']
+    for platform, info in _CYCLONEDX_CLI_PLATFORMS.items():
+        name = "cyclonedx_cli_%s" % platform
+        declarations.append("""
+toolchain(
+    name = "%s",
+    exec_compatible_with = %s,
+    toolchain = "@%s//:toolchain_impl",
+    toolchain_type = "@supply_chain_tools//sbom:cyclonedx_validator_toolchain_type",
+)
+""" % (name, str(info.constraints), name))
+    declarations.append("""
+toolchain(
+    name = "spdx_tools_java",
+    toolchain = "@spdx_tools_java//:toolchain_impl",
+    toolchain_type = "@supply_chain_tools//sbom:spdx_validator_toolchain_type",
+)
+""")
+    repository_ctx.file("BUILD.bazel", "\n".join(declarations))
+
+_validator_toolchains_repository = repository_rule(
+    implementation = _validator_toolchains_repository_impl,
 )
 
 _cyclonedx_cli_tag = tag_class(attrs = {
@@ -195,12 +210,12 @@ def _sbom_validators_impl(module_ctx):
         cyclonedx_cli_repository(
             name = "cyclonedx_cli_%s" % platform,
             asset = info.asset,
-            constraints = info.constraints,
             sha256 = cyclonedx["sha256s"].get(info.asset, ""),
             url_template = cyclonedx["url_template"],
             version = cyclonedx["version"],
         )
     spdx_tools_java_repository(name = "spdx_tools_java", **spdx)
+    _validator_toolchains_repository(name = "sbom_validator_toolchains")
 
 sbom_validators = module_extension(
     implementation = _sbom_validators_impl,
