@@ -233,6 +233,9 @@ func TestWriteProvenanceInfoFormat(t *testing.T) {
 		Label:           label.MustParse("@//foo:bar"),
 		Type:            ComponentTypeFile,
 		PackageMetadata: []string{"path/to/foo.package-metadata.json"},
+		Dependencies: []*dependencyInfo{
+			{Type: DependencyTypeContains, Path: "path/to/baz.provenance.json"},
+		},
 	}
 
 	var buf bytes.Buffer
@@ -242,7 +245,10 @@ func TestWriteProvenanceInfoFormat(t *testing.T) {
 	{
 		"label": "@//foo:bar",
 		"type": "file",
-		"package_metadata": ["path/to/foo.package-metadata.json"]
+		"package_metadata": ["path/to/foo.package-metadata.json"],
+		"dependencies": [
+			{"type": "contains", "path": "path/to/baz.provenance.json"}
+		]
 	}
 	`, buf.String())
 }
@@ -262,4 +268,64 @@ func TestWriteProvenanceInfoToFileRoundTrip(t *testing.T) {
 
 	assert.Equal(t, want.GetLabel().String(), got.GetLabel().String())
 	assert.Equal(t, want.GetType(), got.GetType())
+}
+
+func TestGetDependencies(t *testing.T) {
+	dir := t.TempDir()
+	lib := writeProvenance(t, dir, "lib", "@//foo:lib", ComponentTypeLibrary)
+	tool := writeProvenance(t, dir, "tool", "@//foo:tool", ComponentTypeApplication)
+
+	input := `
+	{
+		"label": "@//foo:bin",
+		"type": "application",
+		"package_metadata": [],
+		"dependencies": [
+			{"type": "static_link", "path": ` + jsonString(t, lib) + `},
+			{"type": "dev_dependency", "path": ` + jsonString(t, tool) + `}
+		]
+	}
+	`
+	p, err := ReadProvenanceInfo(strings.NewReader(input))
+	require.NoError(t, err)
+
+	var types []DependencyType
+	var labels []string
+	for d := range p.GetDependencies() {
+		types = append(types, d.GetType())
+
+		dep, err := d.GetProvenanceInfo()
+		require.NoError(t, err)
+		labels = append(labels, dep.GetLabel().String())
+	}
+
+	assert.Equal(t, []DependencyType{DependencyTypeStaticLink, DependencyTypeDevDependency}, types)
+	assert.Equal(t, []string{"@//foo:lib", "@//foo:tool"}, labels)
+}
+
+func TestGetDependenciesEmpty(t *testing.T) {
+	p, err := ReadProvenanceInfo(strings.NewReader(provenanceJSON(t, "@//foo:bar", ComponentTypeLibrary, nil)))
+	require.NoError(t, err)
+
+	for range p.GetDependencies() {
+		t.Fatal("expected no dependencies")
+	}
+}
+
+func TestGetDependenciesStopsEarly(t *testing.T) {
+	p := &provenanceInfo{
+		Label: label.MustParse("@//foo:bar"),
+		Type:  ComponentTypeLibrary,
+		Dependencies: []*dependencyInfo{
+			{Type: DependencyTypeDependsOn, Path: "a.provenance.json"},
+			{Type: DependencyTypeDependsOn, Path: "b.provenance.json"},
+		},
+	}
+
+	n := 0
+	for range p.GetDependencies() {
+		n++
+		break
+	}
+	assert.Equal(t, 1, n)
 }
