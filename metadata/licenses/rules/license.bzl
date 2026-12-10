@@ -58,7 +58,7 @@ def _build_graph(tree, kinds, exceptions):
         child_jsons = [jsons[k] for k in child_keys]
         if "operands" in node:
             info = LicenseExpressionInfo(operator = node["operator"], operands = children)
-            jsons[key] = {"operator": node["operator"], "operands": child_jsons}
+            jsons[key] = {"operands": child_jsons, "operator": node["operator"]}
         elif node.get("operator") == "WITH":
             exception_id = canonical_id(node["exception"], _SPDX_IDS).lower()
             if exception_id not in exceptions:
@@ -71,9 +71,9 @@ def _build_graph(tree, kinds, exceptions):
                 exception = exception,
             )
             jsons[key] = {
-                "operator": "WITH",
-                "operands": child_jsons,
                 "exception": _identifier_json(exception),
+                "operands": child_jsons,
+                "operator": "WITH",
             }
         else:
             kind_id = canonical_id(node["id"], _SPDX_IDS).lower()
