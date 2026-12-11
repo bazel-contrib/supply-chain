@@ -74,3 +74,39 @@ func issueOf(id string) cdx.Issue {
 	}
 	return issue
 }
+
+// ancestorComponentsOf converts the ancestors of a package to the components
+// of a CycloneDX `pedigree.ancestors`.
+//
+// An ancestor has a name, a version and a package url, and the CPEs the
+// attribute declares: like for a component, the first one is the `cpe` and the
+// others are properties. It has no bom-ref, as it is not in the dependency
+// graph.
+func ancestorComponentsOf(ancestors []*supplychain.AncestorAttribute) ([]cdx.Component, error) {
+	components := make([]cdx.Component, 0, len(ancestors))
+	for _, a := range ancestors {
+		purl, err := a.ParsedPURL()
+		if err != nil {
+			return nil, err
+		}
+		name := purl.Name
+		if purl.Namespace != "" {
+			name = purl.Namespace + "/" + name
+		}
+		component := cdx.Component{
+			Type:       cdx.ComponentTypeLibrary,
+			Name:       name,
+			Version:    purl.Version,
+			PackageURL: purl.String(),
+		}
+		if len(a.CPE) > 0 {
+			component.CPE = a.CPE[0]
+			for _, cpe := range a.CPE[1:] {
+				properties := append(valueOrEmpty(component.Properties), cdx.Property{Name: "bazel:cpe", Value: cpe})
+				component.Properties = &properties
+			}
+		}
+		components = append(components, component)
+	}
+	return components, nil
+}

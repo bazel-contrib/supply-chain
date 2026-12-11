@@ -235,6 +235,21 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 			return cdx.Component{}, fmt.Errorf("error reporting patches of %s: %w", node.Label, err)
 		}
 		component.Pedigree = pedigree
+
+		ancestors, err := supplychain.GetAncestorAttributes(pkgMetadata)
+		if err != nil {
+			return cdx.Component{}, fmt.Errorf("error reading ancestors of %s: %w", node.Label, err)
+		}
+		if len(ancestors) > 0 {
+			ancestorComponents, err := ancestorComponentsOf(ancestors)
+			if err != nil {
+				return cdx.Component{}, fmt.Errorf("error reporting ancestors of %s: %w", node.Label, err)
+			}
+			if component.Pedigree == nil {
+				component.Pedigree = &cdx.Pedigree{}
+			}
+			component.Pedigree.Ancestors = &ancestorComponents
+		}
 		supplierAttribute, err := supplychain.GetSupplierAttribute(pkgMetadata)
 		if err != nil {
 			return cdx.Component{}, fmt.Errorf("error reading supplier of %s: %w", node.Label, err)
