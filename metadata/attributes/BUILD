@@ -1,5 +1,6 @@
 exports_files(
     [
+        "ancestor.bzl",
         "integrity.bzl",
         "supplier.bzl",
         "originator.bzl",
@@ -15,6 +16,7 @@ filegroup(
     name = "srcs",
     srcs = [
         "agent.bzl",
+        "ancestor.bzl",
         "copyright_notice.bzl",
         "cpe.bzl",
         "defs.bzl",

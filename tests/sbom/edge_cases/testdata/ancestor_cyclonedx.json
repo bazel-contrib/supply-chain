@@ -1,0 +1,59 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "pkg:generic/zulu@Zulu21.44%2B17-CA",
+      "name": "zulu",
+      "pedigree": {
+        "ancestors": [
+          {
+            "cpe": "cpe:2.3:a:oracle:openjdk:21.0.8:*:*:*:*:*:*:*",
+            "name": "openjdk",
+            "purl": "pkg:generic/openjdk@21.0.8",
+            "type": "library",
+            "version": "21.0.8"
+          }
+        ]
+      },
+      "publisher": "Azul Systems, Inc.",
+      "purl": "pkg:generic/zulu@Zulu21.44%2B17-CA",
+      "supplier": {
+        "name": "Azul Systems, Inc."
+      },
+      "type": "library",
+      "version": "Zulu21.44+17-CA"
+    }
+  ],
+  "dependencies": [
+    {
+      "dependsOn": [
+        "pkg:generic/zulu@Zulu21.44%2B17-CA"
+      ],
+      "ref": "pkg:generic/app@1.0.0"
+    },
+    {
+      "ref": "pkg:generic/zulu@Zulu21.44%2B17-CA"
+    }
+  ],
+  "metadata": {
+    "component": {
+      "bom-ref": "pkg:generic/app@1.0.0",
+      "name": "app",
+      "purl": "pkg:generic/app@1.0.0",
+      "type": "library",
+      "version": "1.0.0"
+    },
+    "timestamp": "1970-01-01T00:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "name": "Bazel Supply Chain Tools CycloneDX generator",
+          "type": "application"
+        }
+      ]
+    }
+  },
+  "specVersion": "1.6",
+  "version": 1
+}

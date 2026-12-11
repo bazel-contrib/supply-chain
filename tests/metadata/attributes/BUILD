@@ -1,5 +1,6 @@
 load("@bazel_skylib//rules:diff_test.bzl", "diff_test")
 load("@jq.bzl//jq:jq.bzl", "jq")
+load("@package_metadata//attributes:ancestor.bzl", "ancestor")
 load("@package_metadata//attributes:copyright_notice.bzl", "copyright_notice")
 load("@package_metadata//attributes:cpe.bzl", "cpe")
 load("@package_metadata//attributes:integrity.bzl", "integrity")
@@ -185,3 +186,22 @@ diff_test(
     file1 = "testdata/patch/multiple.json",
     file2 = ":patch.multiple.actual",
 )
+
+[
+    [
+        ancestor(
+            name = "ancestor.{}".format(name),
+            cpe = cpe,
+            purl = purl,
+        ),
+        diff_test(
+            name = "ancestor.{}.test".format(name),
+            file1 = ":ancestor.{}".format(name),
+            file2 = "testdata/ancestor/{}.json".format(name),
+        ),
+    ]
+    for name, purl, cpe in [
+        ("valid-1", "pkg:generic/openjdk@21.0.8", ["cpe:2.3:a:oracle:openjdk:21.0.8:*:*:*:*:*:*:*"]),
+        ("valid-2", "pkg:generic/openjdk@21.0.8", None),
+    ]
+]
