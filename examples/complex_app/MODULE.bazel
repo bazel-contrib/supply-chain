@@ -10,6 +10,7 @@ bazel_dep(name = "supply-chain-go", version = "0.0.6")
 bazel_dep(name = "aspect_rules_js", version = "3.6.1")
 bazel_dep(name = "rules_img", version = "0.3.26")
 bazel_dep(name = "rules_itest", version = "0.0.61")
+bazel_dep(name = "jdk_catalog", version = "0.1.2")
 bazel_dep(name = "rules_java", version = "9.9.0")
 bazel_dep(name = "rules_nodejs", version = "6.7.7")
 bazel_dep(name = "rules_py", version = "2.0.0-alpha.11")
@@ -39,19 +40,29 @@ local_path_override(
 
 register_toolchains("@llvm//toolchain:all")
 
-java_toolchains = use_extension(
-    "@rules_java//java:extensions.bzl",
-    "toolchains",
-)
+# Java runtimes. Both build the Java part of the app and carry the metadata of
+# the JDK they ship (see //java:BUILD.bazel), which declares the OpenJDK each of
+# them is built from as its `ancestor`.
+#
+# Azul Zulu comes from jdk_catalog, which pins the archives and registers the
+# runtime and compilation toolchains. It is selected by
+# `--java_runtime_version=remotejdk_25`, which .bazelrc sets.
+register_toolchains("@jdk_catalog//toolchains:all")
+
+# Eclipse Temurin is declared here, since jdk_catalog does not pin Temurin for
+# x86_64 and arm64. It is selected by `--config=temurin`.
+temurin = use_extension("//java:extensions.bzl", "temurin")
 use_repo(
-    java_toolchains,
-    "remotejdk21_macos_aarch64",
-    "remotejdk25_linux",
+    temurin,
+    "temurin25_linux",
+    "temurin25_linux_toolchain_config_repo",
+    "temurin25_macos_aarch64",
+    "temurin25_macos_aarch64_toolchain_config_repo",
 )
 
 register_toolchains(
-    "//java:runtime_jdk21_macos",
-    "//java:runtime_jdk25_linux",
+    "@temurin25_linux_toolchain_config_repo//:all",
+    "@temurin25_macos_aarch64_toolchain_config_repo//:all",
 )
 
 go_sdk = use_extension(

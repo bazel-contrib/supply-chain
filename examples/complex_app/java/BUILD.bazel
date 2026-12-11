@@ -1,25 +1,147 @@
+load("@package_metadata//attributes:ancestor.bzl", "ancestor")
+load("@package_metadata//attributes:originator.bzl", "originator")
+load("@package_metadata//attributes:supplier.bzl", "supplier")
+load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 load("@rules_java//java:defs.bzl", "java_binary")
+load("@supply_chain_tools//sbom:cyclonedx.bzl", "cyclonedx")
+load("@supply_chain_tools//sbom:sbom.bzl", "sbom")
+load("@supply_chain_tools//sbom:spdx.bzl", "spdx")
 
-package(default_visibility = ["//visibility:public"])
-
-toolchain(
-    name = "runtime_jdk21_macos",
-    target_compatible_with = [
-        "@platforms//cpu:arm64",
-        "@platforms//os:macos",
-    ],
-    toolchain = "@remotejdk21_macos_aarch64//:jdk",
-    toolchain_type = "@bazel_tools//tools/jdk:runtime_toolchain_type",
+package(
+    default_package_metadata = ["//:package_metadata"],
+    default_visibility = ["//visibility:public"],
 )
 
-toolchain(
-    name = "runtime_jdk25_linux",
-    target_compatible_with = [
-        "@platforms//cpu:x86_64",
-        "@platforms//os:linux",
+# The JDK that builds and runs the Java part is chosen by `--java_runtime_version`:
+# Azul Zulu from jdk_catalog by default, Eclipse Temurin with `--config=temurin`.
+config_setting(
+    name = "temurin",
+    values = {"java_runtime_version": "temurin_25"},
+)
+
+# Neither JDK is an upstream project: each is a build of OpenJDK by a vendor,
+# and the NVD lists the CVEs under `oracle:openjdk`, not under the vendor's
+# name. Both JDKs describe themselves in the `release` file at their root, which
+# is where the metadata below comes from:
+#
+#   JDK    IMPLEMENTOR           IMPLEMENTOR_VERSION   JAVA_VERSION
+#   Zulu   Azul Systems, Inc.    Zulu25.38+201-CA      25.0.5.1
+#   Temurin Eclipse Adoptium     Temurin-25.0.5.1+2    25.0.5.1
+#
+#   IMPLEMENTOR          -> `supplier` and `originator` of the vendor's package
+#   IMPLEMENTOR_VERSION  -> the version of the vendor's package, as is: it is
+#                           free-form and holds the product name
+#   JAVA_VERSION         -> the version of the `ancestor`, the OpenJDK that the
+#                           vendor's build is derived from
+#
+# There is no generator for them yet, so they are written by hand next to the
+# pins of the archives (jdk_catalog's catalog for Zulu, //java:extensions.bzl for
+# Temurin), and the `*_release` rules below fail the build if the `release` file
+# of the JDK that is resolved says otherwise.
+ancestor(
+    name = "zulu_ancestor",
+    cpe = ["cpe:2.3:a:oracle:openjdk:25.0.5.1:*:*:*:*:*:*:*"],
+    purl = "pkg:generic/openjdk@25.0.5.1",
+)
+
+supplier(
+    name = "zulu_supplier",
+    entity_name = "Azul Systems, Inc.",
+    url = "https://www.azul.com",
+)
+
+originator(
+    name = "zulu_originator",
+    entity_name = "Azul Systems, Inc.",
+    url = "https://www.azul.com",
+)
+
+package_metadata(
+    name = "zulu_metadata",
+    attributes = [
+        ":zulu_ancestor",
+        ":zulu_originator",
+        ":zulu_supplier",
     ],
-    toolchain = "@remotejdk25_linux//:jdk",
-    toolchain_type = "@bazel_tools//tools/jdk:runtime_toolchain_type",
+    purl = "pkg:generic/zulu@Zulu25.38%2B201-CA",
+)
+
+ancestor(
+    name = "temurin_ancestor",
+    cpe = ["cpe:2.3:a:oracle:openjdk:25.0.5.1:*:*:*:*:*:*:*"],
+    purl = "pkg:generic/openjdk@25.0.5.1",
+)
+
+supplier(
+    name = "temurin_supplier",
+    entity_name = "Eclipse Adoptium",
+    url = "https://adoptium.net",
+)
+
+originator(
+    name = "temurin_originator",
+    entity_name = "Eclipse Adoptium",
+    url = "https://adoptium.net",
+)
+
+package_metadata(
+    name = "temurin_metadata",
+    attributes = [
+        ":temurin_ancestor",
+        ":temurin_originator",
+        ":temurin_supplier",
+    ],
+    purl = "pkg:generic/temurin@Temurin-25.0.5.1%2B2",
+)
+
+# The `release` file of the JDK that runs the Java part, ships with it, and
+# carries its metadata: the JDK is a toolchain, which the SBOM does not follow,
+# so this file is what attaches it to the Java programs and to the image.
+#
+# `$(JAVABASE)` is the JDK of the target platform, the one that ends up in the
+# image. The rule fails if it is not the JDK that the metadata describes.
+genrule(
+    name = "zulu_release",
+    outs = ["zulu-release"],
+    cmd = """
+for line in 'IMPLEMENTOR="Azul Systems, Inc."' \
+            'IMPLEMENTOR_VERSION="Zulu25.38+201-CA"' \
+            'JAVA_VERSION="25.0.5.1"'; do
+  grep -qxF "$$line" $(JAVABASE)/release || {
+    echo "$(JAVABASE)/release does not have $$line, update //java:zulu_metadata" >&2
+    exit 1
+  }
+done
+cp $(JAVABASE)/release $@
+""",
+    package_metadata = [":zulu_metadata"],
+    toolchains = ["@bazel_tools//tools/jdk:current_java_runtime"],
+)
+
+genrule(
+    name = "temurin_release",
+    outs = ["temurin-release"],
+    cmd = """
+for line in 'IMPLEMENTOR="Eclipse Adoptium"' \
+            'IMPLEMENTOR_VERSION="Temurin-25.0.5.1+2"' \
+            'JAVA_VERSION="25.0.5.1"'; do
+  grep -qxF "$$line" $(JAVABASE)/release || {
+    echo "$(JAVABASE)/release does not have $$line, update //java:temurin_metadata" >&2
+    exit 1
+  }
+done
+cp $(JAVABASE)/release $@
+""",
+    package_metadata = [":temurin_metadata"],
+    toolchains = ["@bazel_tools//tools/jdk:current_java_runtime"],
+)
+
+alias(
+    name = "jdk_release",
+    actual = select({
+        ":temurin": ":temurin_release",
+        "//conditions:default": ":zulu_release",
+    }),
 )
 
 java_binary(
@@ -31,5 +153,24 @@ java_binary(
 java_binary(
     name = "runtime_java",
     srcs = ["runtime/JavaGreeter.java"],
+    data = [":jdk_release"],
     main_class = "demo.runtime.JavaGreeter",
+)
+
+# The reports of the Java program alone: they list the JDK it runs on, with its
+# supplier and the OpenJDK it is derived from.
+sbom(
+    name = "runtime_java_sbom",
+    target = ":runtime_java",
+)
+
+cyclonedx(
+    name = "runtime_java_cyclonedx",
+    sbom = ":runtime_java_sbom",
+)
+
+spdx(
+    name = "runtime_java_spdx",
+    format = "json-ld",
+    sbom = ":runtime_java_sbom",
 )

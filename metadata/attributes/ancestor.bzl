@@ -56,9 +56,7 @@ def ancestor(
     a JDK distribution built from OpenJDK, so that tools can relate the two. The
     ancestor is not a dependency of the package: it is not part of its
     dependency graph, and it needs no Bazel target. This is typically passed to
-    the `attributes` of a `package_metadata` target, including one attached from
-    the outside with a `package_metadata_override`, for a package that does not
-    declare its ancestors itself.
+    the `attributes` of a `package_metadata` target.
 
     Several of them can be passed to the `attributes` of the same
     `package_metadata` target, since this attribute sets `allow_multiple`; they
