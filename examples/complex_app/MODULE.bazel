@@ -45,12 +45,13 @@ register_toolchains("@llvm//toolchain:all")
 # them is built from as its `ancestor`.
 #
 # Azul Zulu comes from jdk_catalog, which pins the archives and registers the
-# runtime and compilation toolchains. It is selected by
-# `--java_runtime_version=remotejdk_25`, which .bazelrc sets.
+# runtime and compilation toolchains. The `with_jdk` transition of
+# //java:BUILD.bazel selects it, with `--java_runtime_version=remotejdk_25`.
 register_toolchains("@jdk_catalog//toolchains:all")
 
 # Eclipse Temurin is declared here, since jdk_catalog does not pin Temurin for
-# x86_64 and arm64. It is selected by `--config=temurin`.
+# x86_64 and arm64. The same transition selects it, with
+# `--java_runtime_version=temurin_25`.
 temurin = use_extension("//java:extensions.bzl", "temurin")
 use_repo(
     temurin,

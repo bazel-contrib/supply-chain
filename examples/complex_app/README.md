@@ -16,14 +16,18 @@ statically linked Go server.
 
 The Java part is built and run with the Azul Zulu JDK 25 that
 [jdk_catalog](https://github.com/bazel-contrib/jdk_catalog) pins and registers.
-`--config=temurin` builds it with Eclipse Temurin 25 instead, which this module
-imports itself (`//java:extensions.bzl`) since jdk_catalog does not pin Temurin
+`//java:runtime_java_temurin` is the same program built with Eclipse Temurin 25
+instead, which this module imports itself (`//java:extensions.bzl`) since jdk_catalog does not pin Temurin
 for x86_64 and arm64.
 
 ```sh
-bazel build //java:runtime_java
-bazel build --config=temurin //java:runtime_java
+bazel build //java:runtime_java //java:runtime_java_temurin
 ```
+
+The JDK is chosen in the build graph, not on the command line: `with_jdk`
+(`//java:with_jdk.bzl`) is a rule that builds a `java_binary` under a
+transition setting the JDK options, so both programs build in one invocation
+and `.bazelrc` has nothing to say about Java.
 
 Neither JDK is an upstream project: each is a vendor's build of OpenJDK. In the
 reports, the JDK is a package with the vendor as its `supplier` and
@@ -46,7 +50,7 @@ the metadata does, e.g. after a JDK pin is refreshed.
 
 ```sh
 bazel build //java:runtime_java_cyclonedx //java:runtime_java_spdx
-bazel build --config=temurin //java:runtime_java_cyclonedx
+bazel build //java:runtime_java_temurin_cyclonedx
 ```
 
 ## libc variants
