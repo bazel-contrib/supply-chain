@@ -1,4 +1,5 @@
 load("@package_metadata//attributes:ancestor.bzl", "ancestor")
+load("@package_metadata//attributes:cpe.bzl", "cpe")
 load("@package_metadata//attributes:originator.bzl", "originator")
 load("@package_metadata//attributes:supplier.bzl", "supplier")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
@@ -38,10 +39,32 @@ config_setting(
 # pins of the archives (jdk_catalog's catalog for Zulu, //java:extensions.bzl for
 # Temurin), and the `*_release` rules below fail the build if the `release` file
 # of the JDK that is resolved says otherwise.
-ancestor(
-    name = "zulu_ancestor",
-    cpe = ["cpe:2.3:a:oracle:openjdk:25.0.5.1:*:*:*:*:*:*:*"],
+# The ancestor is a package like any other, so it is described by a
+# `package_metadata` of its own: both JDKs share it. The CPE is what lets a tool
+# match the CVEs of OpenJDK to the JDKs derived from it.
+cpe(
+    name = "openjdk_cpe",
+    identifiers = ["cpe:2.3:a:oracle:openjdk:25.0.5.1:*:*:*:*:*:*:*"],
+)
+
+originator(
+    name = "openjdk_originator",
+    entity_name = "OpenJDK Community",
+    url = "https://openjdk.org",
+)
+
+package_metadata(
+    name = "openjdk_metadata",
+    attributes = [
+        ":openjdk_cpe",
+        ":openjdk_originator",
+    ],
     purl = "pkg:generic/openjdk@25.0.5.1",
+)
+
+ancestor(
+    name = "openjdk_ancestor",
+    package_metadata = ":openjdk_metadata",
 )
 
 supplier(
@@ -59,17 +82,11 @@ originator(
 package_metadata(
     name = "zulu_metadata",
     attributes = [
-        ":zulu_ancestor",
+        ":openjdk_ancestor",
         ":zulu_originator",
         ":zulu_supplier",
     ],
     purl = "pkg:generic/zulu@Zulu25.38%2B201-CA",
-)
-
-ancestor(
-    name = "temurin_ancestor",
-    cpe = ["cpe:2.3:a:oracle:openjdk:25.0.5.1:*:*:*:*:*:*:*"],
-    purl = "pkg:generic/openjdk@25.0.5.1",
 )
 
 supplier(
@@ -87,7 +104,7 @@ originator(
 package_metadata(
     name = "temurin_metadata",
     attributes = [
-        ":temurin_ancestor",
+        ":openjdk_ancestor",
         ":temurin_originator",
         ":temurin_supplier",
     ],

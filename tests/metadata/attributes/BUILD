@@ -187,21 +187,34 @@ diff_test(
     file2 = ":patch.multiple.actual",
 )
 
-[
-    [
-        ancestor(
-            name = "ancestor.{}".format(name),
-            cpe = cpe,
-            purl = purl,
-        ),
-        diff_test(
-            name = "ancestor.{}.test".format(name),
-            file1 = ":ancestor.{}".format(name),
-            file2 = "testdata/ancestor/{}.json".format(name),
-        ),
-    ]
-    for name, purl, cpe in [
-        ("valid-1", "pkg:generic/openjdk@21.0.8", ["cpe:2.3:a:oracle:openjdk:21.0.8:*:*:*:*:*:*:*"]),
-        ("valid-2", "pkg:generic/openjdk@21.0.8", None),
-    ]
-]
+package_metadata(
+    name = "ancestor.upstream.package_metadata",
+    attributes = [":ancestor.upstream.cpe"],
+    purl = "pkg:generic/openjdk@21.0.8",
+)
+
+cpe(
+    name = "ancestor.upstream.cpe",
+    identifiers = ["cpe:2.3:a:oracle:openjdk:21.0.8:*:*:*:*:*:*:*"],
+)
+
+ancestor(
+    name = "ancestor.upstream",
+    package_metadata = ":ancestor.upstream.package_metadata",
+)
+
+# The attribute holds the path of the metadata of the ancestor. Keeps only the
+# file name, since the path contains the configuration.
+jq(
+    name = "ancestor.upstream.actual",
+    srcs = [":ancestor.upstream"],
+    out = "ancestor.upstream.actual.json",
+    args = ["-S"],
+    filter = '.package_metadata |= (split("/") | last)',
+)
+
+diff_test(
+    name = "ancestor.upstream.test",
+    file1 = "testdata/ancestor/upstream.json",
+    file2 = ":ancestor.upstream.actual",
+)
