@@ -12,6 +12,42 @@ packaged as image layers. The Ubuntu-based OCI manifests include Node.js and
 Java in the glibc variant; the musl variant includes the Python helper and
 statically linked Go server.
 
+## Java runtimes
+
+The Java part is built and run with the Azul Zulu JDK 25 that
+[jdk_catalog](https://github.com/bazel-contrib/jdk_catalog) pins and registers.
+`--config=temurin` builds it with Eclipse Temurin 25 instead, which this module
+imports itself (`//java:extensions.bzl`) since jdk_catalog does not pin Temurin
+for x86_64 and arm64.
+
+```sh
+bazel build //java:runtime_java
+bazel build --config=temurin //java:runtime_java
+```
+
+Neither JDK is an upstream project: each is a vendor's build of OpenJDK. In the
+reports, the JDK is a package with the vendor as its `supplier` and
+`originator`, and the OpenJDK it is derived from as its `ancestor`
+(`//java:BUILD.bazel`). The values are those of the `release` file at the root
+of the JDK:
+
+| `release` | Zulu | Temurin | Reported as |
+|---|---|---|---|
+| `IMPLEMENTOR` | `Azul Systems, Inc.` | `Eclipse Adoptium` | `supplier` and `originator` |
+| `IMPLEMENTOR_VERSION` | `Zulu25.38+201-CA` | `Temurin-25.0.5.1+2` | version of the package |
+| `JAVA_VERSION` | `25.0.5.1` | `25.0.5.1` | version of the `ancestor` |
+
+They are written by hand. A JDK is a toolchain, which the SBOM does not follow,
+so `//java:jdk_release` copies the `release` file of the resolved JDK into the
+runfiles of the Java program. That attaches the metadata to the program and to
+the image, and fails the build if the `release` file says something else than
+the metadata does, e.g. after a JDK pin is refreshed.
+
+```sh
+bazel build //java:runtime_java_cyclonedx //java:runtime_java_spdx
+bazel build --config=temurin //java:runtime_java_cyclonedx
+```
+
 ## libc variants
 
 The `//:libc` build setting selects `glibc` (the default) or `musl`.
