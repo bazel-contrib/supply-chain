@@ -7,14 +7,18 @@ load("@rules_java//java:defs.bzl", "java_binary")
 load("@supply_chain_tools//sbom:cyclonedx.bzl", "cyclonedx")
 load("@supply_chain_tools//sbom:sbom.bzl", "sbom")
 load("@supply_chain_tools//sbom:spdx.bzl", "spdx")
+load(":with_jdk.bzl", "with_jdk")
 
 package(
     default_package_metadata = ["//:package_metadata"],
     default_visibility = ["//visibility:public"],
 )
 
-# The JDK that builds and runs the Java part is chosen by `--java_runtime_version`:
-# Azul Zulu from jdk_catalog by default, Eclipse Temurin with `--config=temurin`.
+# The JDK that builds and runs a Java binary is set in the build graph, by the
+# `with_jdk` transition of the target that wraps it: Azul Zulu from jdk_catalog
+# for `runtime_java`, Eclipse Temurin for `runtime_java_temurin`. Nothing on the
+# command line is needed, and both can be built in the same invocation. The
+# config_settings below let the targets that depend on the JDK see which one it is.
 config_setting(
     name = "temurin",
     values = {"java_runtime_version": "temurin_25"},
@@ -165,35 +169,63 @@ alias(
         ":temurin": ":temurin_release",
         "//conditions:default": ":zulu_release",
     }),
+    # Only builds under a `with_jdk` target, which sets the JDK.
+    tags = ["manual"],
 )
 
 java_binary(
-    name = "openapi_codegen_tool",
+    name = "openapi_codegen_tool_java",
     srcs = ["codegen/OpenApiGenerator.java"],
     main_class = "demo.codegen.OpenApiGenerator",
+    tags = ["manual"],
+)
+
+with_jdk(
+    name = "openapi_codegen_tool",
+    binary = ":openapi_codegen_tool_java",
+    jdk = "zulu",
 )
 
 java_binary(
-    name = "runtime_java",
+    name = "runtime_java_binary",
     srcs = ["runtime/JavaGreeter.java"],
     data = [":jdk_release"],
     main_class = "demo.runtime.JavaGreeter",
+    tags = ["manual"],
+)
+
+with_jdk(
+    name = "runtime_java",
+    binary = ":runtime_java_binary",
+    jdk = "zulu",
+)
+
+with_jdk(
+    name = "runtime_java_temurin",
+    binary = ":runtime_java_binary",
+    jdk = "temurin",
 )
 
 # The reports of the Java program alone: they list the JDK it runs on, with its
 # supplier and the OpenJDK it is derived from.
-sbom(
-    name = "runtime_java_sbom",
-    target = ":runtime_java",
-)
-
-cyclonedx(
-    name = "runtime_java_cyclonedx",
-    sbom = ":runtime_java_sbom",
-)
-
-spdx(
-    name = "runtime_java_spdx",
-    format = "json-ld",
-    sbom = ":runtime_java_sbom",
-)
+[
+    [
+        sbom(
+            name = "{}_sbom".format(name),
+            target = ":{}".format(name),
+        ),
+        cyclonedx(
+            name = "{}_cyclonedx".format(name),
+            sbom = ":{}_sbom".format(name),
+        ),
+        spdx(
+            name = "{}_spdx".format(name),
+            format = "json-ld",
+            sbom = ":{}_sbom".format(name),
+        ),
+    ]
+    for name in [
+        "runtime_java",
+        "runtime_java_temurin",
+    ]
+]
