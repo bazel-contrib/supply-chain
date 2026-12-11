@@ -28,7 +28,8 @@ bazel build --config=temurin //java:runtime_java
 Neither JDK is an upstream project: each is a vendor's build of OpenJDK. In the
 reports, the JDK is a package with the vendor as its `supplier` and
 `originator`, and the OpenJDK it is derived from as its `ancestor`
-(`//java:BUILD.bazel`). The values are those of the `release` file at the root
+(`//java:BUILD.bazel`). The ancestor is a `package_metadata` of its own, shared by
+both JDKs, with its CPE and originator. The values are those of the `release` file at the root
 of the JDK:
 
 | `release` | Zulu | Temurin | Reported as |

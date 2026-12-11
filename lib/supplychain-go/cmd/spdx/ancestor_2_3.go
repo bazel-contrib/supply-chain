@@ -17,7 +17,7 @@ func ancestorPackages23(packages []*spdx2.Package, ancestorsOf map[*spdx2.Packag
 	byKey := make(map[string]*spdx2.Package)
 	for _, pkg := range packages {
 		for _, a := range ancestorsOf[pkg] {
-			ancestor, ok := byKey[ancestorKey(a)]
+			ancestor, ok := byKey[a.Key()]
 			if !ok {
 				purl, err := a.ParsedPURL()
 				if err != nil {
@@ -49,7 +49,13 @@ func ancestorPackages23(packages []*spdx2.Package, ancestorsOf map[*spdx2.Packag
 						Locator:  cpe,
 					})
 				}
-				byKey[ancestorKey(a)] = ancestor
+				if a.Supplier != nil {
+					ancestor.PackageSupplier = packageSupplier23(a.Supplier)
+				}
+				if a.Originator != nil {
+					ancestor.PackageOriginator = packageOriginator23(a.Originator)
+				}
+				byKey[a.Key()] = ancestor
 				ancestors = append(ancestors, ancestor)
 			}
 			relationships = append(relationships, &spdx2.Relationship{

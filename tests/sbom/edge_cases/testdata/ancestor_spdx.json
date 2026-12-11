@@ -21,6 +21,18 @@
     },
     {
       "creationInfo": "_:CreationInfo-1",
+      "name": "OpenJDK Community",
+      "spdxId": "SPDXRef:agent-1aed9dd596cd1bfa5802a6a63a996d0205579fe92b35bc2c8cf816b8a26830e2",
+      "type": "Organization"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "Oracle Corporation",
+      "spdxId": "SPDXRef:agent-da2c91d7452aee3e4ea3a99f1f02d718512d9b84dfb12a3e431c3124e25b71ec",
+      "type": "Organization"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
       "externalIdentifier": [
         {
           "externalIdentifierType": "cpe23",
@@ -29,9 +41,13 @@
         }
       ],
       "name": "openjdk",
+      "originatedBy": [
+        "SPDXRef:agent-1aed9dd596cd1bfa5802a6a63a996d0205579fe92b35bc2c8cf816b8a26830e2"
+      ],
       "software_packageUrl": "pkg:generic/openjdk@21.0.8",
       "software_packageVersion": "21.0.8",
       "spdxId": "SPDXRef:ancestor-0",
+      "suppliedBy": "SPDXRef:agent-da2c91d7452aee3e4ea3a99f1f02d718512d9b84dfb12a3e431c3124e25b71ec",
       "type": "software_Package"
     },
     {
@@ -80,6 +96,8 @@
         "SPDXRef:SoftwareAgent-1",
         "SPDXRef:Tool-1",
         "SPDXRef:agent-12147bae22ca10f1e5a1197af254b0d490810bbcc2b52475137b804bf9e3c7fd",
+        "SPDXRef:agent-1aed9dd596cd1bfa5802a6a63a996d0205579fe92b35bc2c8cf816b8a26830e2",
+        "SPDXRef:agent-da2c91d7452aee3e4ea3a99f1f02d718512d9b84dfb12a3e431c3124e25b71ec",
         "SPDXRef:ancestor-0",
         "SPDXRef:dep-0",
         "SPDXRef:dep-1",

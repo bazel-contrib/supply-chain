@@ -10,7 +10,11 @@
           {
             "cpe": "cpe:2.3:a:oracle:openjdk:21.0.8:*:*:*:*:*:*:*",
             "name": "openjdk",
+            "publisher": "OpenJDK Community",
             "purl": "pkg:generic/openjdk@21.0.8",
+            "supplier": {
+              "name": "Oracle Corporation"
+            },
             "type": "library",
             "version": "21.0.8"
           }

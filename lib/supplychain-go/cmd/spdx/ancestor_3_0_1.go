@@ -2,32 +2,27 @@ package main
 
 import (
 	"fmt"
-	"strings"
 
 	supplychain "github.com/bazel-contrib/supply-chain/lib/supplychain-go"
 	spdx "github.com/spdx/tools-golang/spdx/v3/v3_0"
 )
 
-// ancestorKey identifies an ancestor, so that packages declaring the same one
-// share a single package for it.
-func ancestorKey(a *supplychain.AncestorAttribute) string {
-	return a.PURL + "\x00" + strings.Join(a.CPE, "\x00")
-}
-
 // ancestorPackages creates a package for every distinct ancestor of the
 // packages, and a descendantOf relationship from each package to its
-// ancestors. Relationship ids start at firstRelationship.
-func ancestorPackages(packages []*spdx.Package, ancestorsOf map[*spdx.Package][]*supplychain.AncestorAttribute, firstRelationship int) ([]*spdx.Package, []*spdx.Relationship, error) {
+// ancestors. Relationship ids start at firstRelationship. It also returns what
+// is declared about each ancestor package.
+func ancestorPackages(packages []*spdx.Package, ancestorsOf map[*spdx.Package][]*supplychain.AncestorAttribute, firstRelationship int) ([]*spdx.Package, []*spdx.Relationship, map[*spdx.Package]*supplychain.AncestorAttribute, error) {
 	var ancestors []*spdx.Package
 	var relationships []*spdx.Relationship
 	byKey := make(map[string]*spdx.Package)
+	declared := make(map[*spdx.Package]*supplychain.AncestorAttribute)
 	for _, pkg := range packages {
 		for _, a := range ancestorsOf[pkg] {
-			ancestor, ok := byKey[ancestorKey(a)]
+			ancestor, ok := byKey[a.Key()]
 			if !ok {
 				purl, err := a.ParsedPURL()
 				if err != nil {
-					return nil, nil, fmt.Errorf("reading an ancestor of %s: %w", pkg.Name, err)
+					return nil, nil, nil, fmt.Errorf("reading an ancestor of %s: %w", pkg.Name, err)
 				}
 				ancestor = &spdx.Package{
 					ID:         fmt.Sprintf("ancestor-%d", len(ancestors)),
@@ -38,7 +33,7 @@ func ancestorPackages(packages []*spdx.Package, ancestorsOf map[*spdx.Package][]
 				for _, cpe := range a.CPE {
 					version, err := supplychain.CPEVersionOf(cpe)
 					if err != nil {
-						return nil, nil, fmt.Errorf("reading an ancestor of %s: %w", pkg.Name, err)
+						return nil, nil, nil, fmt.Errorf("reading an ancestor of %s: %w", pkg.Name, err)
 					}
 					identifierType := spdx.ExternalIdentifierType_Cpe23
 					if version == supplychain.CPE22 {
@@ -49,7 +44,8 @@ func ancestorPackages(packages []*spdx.Package, ancestorsOf map[*spdx.Package][]
 						Identifier: cpe,
 					})
 				}
-				byKey[ancestorKey(a)] = ancestor
+				byKey[a.Key()] = ancestor
+				declared[ancestor] = a
 				ancestors = append(ancestors, ancestor)
 			}
 			relationships = append(relationships, &spdx.Relationship{
@@ -60,5 +56,5 @@ func ancestorPackages(packages []*spdx.Package, ancestorsOf map[*spdx.Package][]
 			})
 		}
 	}
-	return ancestors, relationships, nil
+	return ancestors, relationships, declared, nil
 }

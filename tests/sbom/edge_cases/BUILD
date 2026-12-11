@@ -448,9 +448,10 @@ build_test(
 )
 
 # A package derived from another one, such as a JDK distribution built from
-# OpenJDK. The ancestor needs no target: it is reported as a CycloneDX
-# `pedigree.ancestor` and as an SPDX package that the package is a descendant
-# of, and its CPE lets a tool match the CVEs of the upstream project.
+# OpenJDK. The ancestor is described by a `package_metadata` of its own, and is
+# reported as a CycloneDX `pedigree.ancestor` and as an SPDX package that the
+# package is a descendant of. Its CPE lets a tool match the CVEs of the
+# upstream project.
 supplier(
     name = "azul_supplier",
     entity_name = "Azul Systems, Inc.",
@@ -461,10 +462,34 @@ originator(
     entity_name = "Azul Systems, Inc.",
 )
 
+cpe(
+    name = "openjdk_cpe",
+    identifiers = ["cpe:2.3:a:oracle:openjdk:21.0.8:*:*:*:*:*:*:*"],
+)
+
+supplier(
+    name = "openjdk_supplier",
+    entity_name = "Oracle Corporation",
+)
+
+originator(
+    name = "openjdk_originator",
+    entity_name = "OpenJDK Community",
+)
+
+package_metadata(
+    name = "openjdk_metadata",
+    attributes = [
+        ":openjdk_cpe",
+        ":openjdk_originator",
+        ":openjdk_supplier",
+    ],
+    purl = "pkg:generic/openjdk@21.0.8",
+)
+
 ancestor(
     name = "openjdk_ancestor",
-    cpe = ["cpe:2.3:a:oracle:openjdk:21.0.8:*:*:*:*:*:*:*"],
-    purl = "pkg:generic/openjdk@21.0.8",
+    package_metadata = ":openjdk_metadata",
 )
 
 package_metadata(

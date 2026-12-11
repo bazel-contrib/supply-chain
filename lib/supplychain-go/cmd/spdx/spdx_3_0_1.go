@@ -188,7 +188,7 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 	}
 	relationships = append(relationships, patchRelationships...)
 
-	ancestors, ancestorRelationships, err := ancestorPackages(packages, ancestorsOf, len(relationships))
+	ancestors, ancestorRelationships, ancestorDeclared, err := ancestorPackages(packages, ancestorsOf, len(relationships))
 	if err != nil {
 		return nil, err
 	}
@@ -249,6 +249,14 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 		if agent, ok := originatorOf[pkg]; ok {
 			// An explicit originator takes precedence over the organization
 			// inferred from the purl, which is only a fallback.
+			pkg.OriginatedBy = spdx.AgentList{agents.get(agent)}
+		}
+	}
+	for _, pkg := range ancestors {
+		if agent := ancestorDeclared[pkg].Supplier; agent != nil {
+			pkg.SuppliedBy = agents.get(agent)
+		}
+		if agent := ancestorDeclared[pkg].Originator; agent != nil {
 			pkg.OriginatedBy = spdx.AgentList{agents.get(agent)}
 		}
 	}

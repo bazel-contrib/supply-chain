@@ -63,6 +63,8 @@
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "NOASSERTION",
       "name": "openjdk",
+      "originator": "Organization: OpenJDK Community",
+      "supplier": "Organization: Oracle Corporation",
       "versionInfo": "21.0.8"
     }
   ],

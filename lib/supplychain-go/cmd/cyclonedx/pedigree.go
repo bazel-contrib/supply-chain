@@ -78,10 +78,11 @@ func issueOf(id string) cdx.Issue {
 // ancestorComponentsOf converts the ancestors of a package to the components
 // of a CycloneDX `pedigree.ancestors`.
 //
-// An ancestor has a name, a version and a package url, and the CPEs the
-// attribute declares: like for a component, the first one is the `cpe` and the
-// others are properties. It has no bom-ref, as it is not in the dependency
-// graph.
+// An ancestor has a name, a version and a package url, the CPEs, supplier and
+// originator its `package_metadata` declares: like for a component, the first
+// CPE is the `cpe` and the others are properties, the supplier is the
+// `supplier` and the originator is the `publisher`. It has no bom-ref, as it
+// is not in the dependency graph.
 func ancestorComponentsOf(ancestors []*supplychain.AncestorAttribute) ([]cdx.Component, error) {
 	components := make([]cdx.Component, 0, len(ancestors))
 	for _, a := range ancestors {
@@ -98,6 +99,8 @@ func ancestorComponentsOf(ancestors []*supplychain.AncestorAttribute) ([]cdx.Com
 			Name:       name,
 			Version:    purl.Version,
 			PackageURL: purl.String(),
+			Supplier:   supplierEntityOf(a.Supplier),
+			Publisher:  publisherOf(a.Originator),
 		}
 		if len(a.CPE) > 0 {
 			component.CPE = a.CPE[0]

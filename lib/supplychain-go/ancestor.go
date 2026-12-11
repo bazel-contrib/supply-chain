@@ -16,11 +16,23 @@ const AncestorAttributeKind = "build.bazel.attribute.ancestor"
 // AncestorAttribute is a package that another package is derived from, e.g. the
 // OpenJDK a JDK distribution is built from. A package can declare several of
 // them.
+//
+// The ancestor is described by a `package_metadata` target of its own: this
+// holds what the `PackageMetadata` declares about it.
 type AncestorAttribute struct {
+	// Label is the label of the `package_metadata` target describing the
+	// ancestor.
+	Label string
 	// PURL is the package URL of the ancestor, and gives its name and version.
-	PURL string `json:"purl"`
+	PURL string
 	// CPE holds the CPE names of the ancestor, in declaration order.
-	CPE []string `json:"cpe,omitempty"`
+	CPE []string
+	// Supplier is the supplier of the ancestor, or nil if it does not declare
+	// one.
+	Supplier *PackageAgent
+	// Originator is the originator of the ancestor, or nil if it does not
+	// declare one.
+	Originator *PackageAgent
 }
 
 // ParsedPURL returns the parsed package URL of the ancestor.
@@ -28,26 +40,54 @@ func (a *AncestorAttribute) ParsedPURL() (packageurl.PackageURL, error) {
 	return packageurl.FromString(a.PURL)
 }
 
+// Key identifies the ancestor, so that packages declaring the same one can
+// share it.
+func (a *AncestorAttribute) Key() string {
+	return a.Label
+}
+
+// ancestorAttributeFile is the content of the attribute file of an ancestor.
+type ancestorAttributeFile struct {
+	// PackageMetadata is the path of the metadata file of the ancestor.
+	PackageMetadata string `json:"package_metadata"`
+}
+
 // AncestorAttributeDescriptor describes the ancestor attribute of a
 // `PackageMetadata`.
 var AncestorAttributeDescriptor = PackageAttributeDescriptor[AncestorAttribute]{
 	Kind: AncestorAttributeKind,
 	Parser: func(r io.Reader) (*AncestorAttribute, error) {
-		var a AncestorAttribute
+		var file ancestorAttributeFile
 		decoder := json.NewDecoder(r)
 		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&a); err != nil {
+		if err := decoder.Decode(&file); err != nil {
 			return nil, err
 		}
-		if _, err := a.ParsedPURL(); err != nil {
-			return nil, fmt.Errorf("invalid ancestor attribute: purl %q: %w", a.PURL, err)
+		if file.PackageMetadata == "" {
+			return nil, fmt.Errorf("invalid ancestor attribute: package_metadata must not be empty")
 		}
-		for _, cpe := range a.CPE {
-			if _, err := CPEVersionOf(cpe); err != nil {
-				return nil, fmt.Errorf("invalid ancestor attribute: %w", err)
-			}
+		m, err := ReadPackageMetadataFromFile(file.PackageMetadata)
+		if err != nil {
+			return nil, fmt.Errorf("invalid ancestor attribute: reading package_metadata %s: %w", file.PackageMetadata, err)
 		}
-		return &a, nil
+		a := &AncestorAttribute{
+			Label: m.GetLabel().String(),
+			PURL:  m.GetPURL().String(),
+		}
+		cpes, err := GetCPEAttribute(m)
+		if err != nil {
+			return nil, fmt.Errorf("invalid ancestor attribute: %s: %w", a.Label, err)
+		}
+		if cpes != nil {
+			a.CPE = *cpes
+		}
+		if a.Supplier, err = GetSupplierAttribute(m); err != nil {
+			return nil, fmt.Errorf("invalid ancestor attribute: %s: %w", a.Label, err)
+		}
+		if a.Originator, err = GetOriginatorAttribute(m); err != nil {
+			return nil, fmt.Errorf("invalid ancestor attribute: %s: %w", a.Label, err)
+		}
+		return a, nil
 	},
 }
 

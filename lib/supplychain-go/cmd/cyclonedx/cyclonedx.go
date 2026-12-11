@@ -254,27 +254,13 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 		if err != nil {
 			return cdx.Component{}, fmt.Errorf("error reading supplier of %s: %w", node.Label, err)
 		}
-		if supplierAttribute != nil {
-			component.Supplier = &cdx.OrganizationalEntity{Name: supplierAttribute.Name}
-			if supplierAttribute.URL != "" {
-				component.Supplier.URL = &[]string{supplierAttribute.URL}
-			}
-			if supplierAttribute.Email != "" {
-				component.Supplier.Contact = &[]cdx.OrganizationalContact{{
-					Name:  supplierAttribute.Name,
-					Email: supplierAttribute.Email,
-				}}
-			}
-		}
+		component.Supplier = supplierEntityOf(supplierAttribute)
 
 		originatorAttribute, err := supplychain.GetOriginatorAttribute(pkgMetadata)
 		if err != nil {
 			return cdx.Component{}, fmt.Errorf("error reading originator of %s: %w", node.Label, err)
 		}
-		if originatorAttribute != nil {
-			// CycloneDX publisher is a plain string, so only the name is representable.
-			component.Publisher = originatorAttribute.Name
-		}
+		component.Publisher = publisherOf(originatorAttribute)
 
 		labelToBOMRef[node.Label] = bomRef
 		return component, nil
@@ -475,4 +461,32 @@ func valueOrEmpty[T any](list *[]T) []T {
 		return nil
 	}
 	return *list
+}
+
+// supplierEntityOf converts the supplier of a package, or returns nil if it
+// has none.
+func supplierEntityOf(supplier *supplychain.PackageAgent) *cdx.OrganizationalEntity {
+	if supplier == nil {
+		return nil
+	}
+	entity := &cdx.OrganizationalEntity{Name: supplier.Name}
+	if supplier.URL != "" {
+		entity.URL = &[]string{supplier.URL}
+	}
+	if supplier.Email != "" {
+		entity.Contact = &[]cdx.OrganizationalContact{{
+			Name:  supplier.Name,
+			Email: supplier.Email,
+		}}
+	}
+	return entity
+}
+
+// publisherOf converts the originator of a package. CycloneDX publisher is a
+// plain string, so only the name is representable.
+func publisherOf(originator *supplychain.PackageAgent) string {
+	if originator == nil {
+		return ""
+	}
+	return originator.Name
 }
