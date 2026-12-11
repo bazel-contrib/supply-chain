@@ -98,10 +98,12 @@ func TestGenerateDocument301_MapsAncestors(t *testing.T) {
 	}
 
 	var packages, relationships = map[string]*spdx.Package{}, []*spdx.Relationship{}
+	packageElements := 0
 	for _, element := range doc.RootElements[0].(*spdx.SBOM).Elements {
 		switch e := element.(type) {
 		case *spdx.Package:
 			packages[e.Name] = e
+			packageElements++
 		case *spdx.Relationship:
 			if e.Type == spdx.RelationshipType_DescendantOf {
 				relationships = append(relationships, e)
@@ -141,8 +143,8 @@ func TestGenerateDocument301_MapsAncestors(t *testing.T) {
 			t.Fatalf("relationship %s has %d targets", r.ID, len(r.To))
 		}
 	}
-	if len(packages) != 4 { // a, b, openjdk, base
-		t.Errorf("got %d packages, want 4: the ancestor shared by two packages must be reported once", len(packages))
+	if packageElements != 4 { // a, b, openjdk, base
+		t.Errorf("got %d package elements, want 4: the ancestor shared by two packages must be reported once", packageElements)
 	}
 }
 

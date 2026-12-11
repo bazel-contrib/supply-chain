@@ -132,6 +132,9 @@ done
 cp $(JAVABASE)/release $@
 """,
     package_metadata = [":zulu_metadata"],
+    # Each one checks a single vendor, so only the one `jdk_release` selects can
+    # build: keep the other out of wildcards such as `//java:all`.
+    tags = ["manual"],
     toolchains = ["@bazel_tools//tools/jdk:current_java_runtime"],
 )
 
@@ -150,6 +153,9 @@ done
 cp $(JAVABASE)/release $@
 """,
     package_metadata = [":temurin_metadata"],
+    # Each one checks a single vendor, so only the one `jdk_release` selects can
+    # build: keep the other out of wildcards such as `//java:all`.
+    tags = ["manual"],
     toolchains = ["@bazel_tools//tools/jdk:current_java_runtime"],
 )
 
