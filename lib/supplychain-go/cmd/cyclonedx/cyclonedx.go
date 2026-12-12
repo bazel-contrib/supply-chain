@@ -145,13 +145,6 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 	graph = sbom.NormalizeGraph(graph)
 	components := make([]cdx.Component, 0)
 	labelToBOMRef := make(map[string]string)
-	// Ancestors are also reported as components of their own, with the BOMRef of
-	// the component that declares each, in node order.
-	type reportedAncestor struct {
-		parentRef string
-		component cdx.Component
-	}
-	var reportedAncestors []reportedAncestor
 	var rootComponent *cdx.Component
 
 	// Helper function to create component from node
@@ -256,11 +249,6 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 				component.Pedigree = &cdx.Pedigree{}
 			}
 			component.Pedigree.Ancestors = &ancestorComponents
-			for _, ancestorComponent := range ancestorComponents {
-				standalone := ancestorComponent
-				standalone.BOMRef = ancestorComponent.PackageURL
-				reportedAncestors = append(reportedAncestors, reportedAncestor{parentRef: bomRef, component: standalone})
-			}
 		}
 		supplierAttribute, err := supplychain.GetSupplierAttribute(pkgMetadata)
 		if err != nil {
@@ -320,26 +308,6 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 	// Build Dependencies from graph edges
 	depMap := make(map[string][]string) // parent BOMRef -> []child BOMRefs
 	seenDep := make(map[string]map[string]bool)
-
-	// Report the ancestors as components, depended on by the component that
-	// declares them. Dependency-Track ignores `pedigree`, and only matches the
-	// vulnerabilities of components.
-	for _, a := range reportedAncestors {
-		if !seenBOMRef[a.parentRef] && (rootComponent == nil || rootComponent.BOMRef != a.parentRef) {
-			continue
-		}
-		if !seenBOMRef[a.component.BOMRef] {
-			seenBOMRef[a.component.BOMRef] = true
-			components = append(components, a.component)
-		}
-		if seenDep[a.parentRef] == nil {
-			seenDep[a.parentRef] = make(map[string]bool)
-		}
-		if !seenDep[a.parentRef][a.component.BOMRef] {
-			seenDep[a.parentRef][a.component.BOMRef] = true
-			depMap[a.parentRef] = append(depMap[a.parentRef], a.component.BOMRef)
-		}
-	}
 	for _, edge := range graph.Edges {
 		fromRef, fromOk := labelToBOMRef[edge.From]
 		toRef, toOk := labelToBOMRef[edge.To]

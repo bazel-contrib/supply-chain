@@ -27,18 +27,6 @@
       },
       "type": "library",
       "version": "Zulu21.44+17-CA"
-    },
-    {
-      "bom-ref": "pkg:generic/openjdk@21.0.8",
-      "cpe": "cpe:2.3:a:oracle:openjdk:21.0.8:*:*:*:*:*:*:*",
-      "name": "openjdk",
-      "publisher": "OpenJDK Community",
-      "purl": "pkg:generic/openjdk@21.0.8",
-      "supplier": {
-        "name": "Oracle Corporation"
-      },
-      "type": "library",
-      "version": "21.0.8"
     }
   ],
   "dependencies": [
@@ -49,12 +37,6 @@
       "ref": "pkg:generic/app@1.0.0"
     },
     {
-      "ref": "pkg:generic/openjdk@21.0.8"
-    },
-    {
-      "dependsOn": [
-        "pkg:generic/openjdk@21.0.8"
-      ],
       "ref": "pkg:generic/zulu@Zulu21.44%2B17-CA"
     }
   ],
