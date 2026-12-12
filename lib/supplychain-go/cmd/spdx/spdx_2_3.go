@@ -19,6 +19,7 @@ func GenerateDocument23(graph sbom.GraphConfig, classifications sbom.Classificat
 	labelToID := make(map[string]string)
 	licenseOf := make(map[*spdx2.Package]*supplychain.LicenseAttribute)
 	patchesOf := make(map[*spdx2.Package][]*supplychain.PatchAttribute)
+	ancestorsOf := make(map[*spdx2.Package][]*supplychain.AncestorAttribute)
 	idx := 0
 
 	// Identify the document as a whole (name/namespace, below) by its
@@ -124,6 +125,12 @@ func GenerateDocument23(graph sbom.GraphConfig, classifications sbom.Classificat
 		}
 		patchesOf[pkg] = patches
 
+		ancestors, err := supplychain.GetAncestorAttributes(pkgMetadata)
+		if err != nil {
+			return nil, fmt.Errorf("error reading ancestors of %s: %w", node.Label, err)
+		}
+		ancestorsOf[pkg] = ancestors
+
 		supplierAttribute, err := supplychain.GetSupplierAttribute(pkgMetadata)
 		if err != nil {
 			return nil, fmt.Errorf("error reading supplier of %s: %w", node.Label, err)
@@ -217,12 +224,19 @@ func GenerateDocument23(graph sbom.GraphConfig, classifications sbom.Classificat
 		return nil, err
 	}
 
+	ancestorPkgs, ancestorRelationships, err := ancestorPackages23(spdxPackages, ancestorsOf)
+	if err != nil {
+		return nil, err
+	}
+
 	patchPackages, patchRelationships, err := patchPackages23(spdxPackages, patchesOf)
 	if err != nil {
 		return nil, err
 	}
 	spdxPackages = append(spdxPackages, patchPackages...)
 	relationships = append(relationships, patchRelationships...)
+	spdxPackages = append(spdxPackages, ancestorPkgs...)
+	relationships = append(relationships, ancestorRelationships...)
 
 	if subjectName == "" {
 		subjectName = "sbom"

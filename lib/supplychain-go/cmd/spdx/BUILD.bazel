@@ -4,6 +4,8 @@ load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
 go_library(
     name = "spdx_lib",
     srcs = [
+        "ancestor_2_3.go",
+        "ancestor_3_0_1.go",
         "license_2_3.go",
         "license_3_0_1.go",
         "patch_2_3.go",
@@ -39,6 +41,7 @@ go_binary(
 go_test(
     name = "spdx_test",
     srcs = [
+        "ancestor_test.go",
         "main_test.go",
         "patch_test.go",
         "spdx_2_3_test.go",
@@ -47,6 +50,7 @@ go_test(
     embed = [":spdx_lib"],
     deps = [
         "//internal/sbom",
+        "@com_github_spdx_tools_golang//spdx",
         "@com_github_spdx_tools_golang//spdx/v3/v3_0",
     ],
 )

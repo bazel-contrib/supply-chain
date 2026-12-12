@@ -26,6 +26,7 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 	patchesOf := make(map[*spdx.Package][]*supplychain.PatchAttribute)
 	supplierOf := make(map[*spdx.Package]*supplychain.PackageAgent)
 	originatorOf := make(map[*spdx.Package]*supplychain.PackageAgent)
+	ancestorsOf := make(map[*spdx.Package][]*supplychain.AncestorAttribute)
 
 	// Identify the document as a whole (name/namespace, below) by its
 	// subject: preferably the root component; failing that (e.g.
@@ -106,6 +107,11 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 		if licenseAttribute != nil {
 			licenseOf[pkg] = licenseAttribute
 		}
+		ancestors, err := supplychain.GetAncestorAttributes(pkgMetadata)
+		if err != nil {
+			return fmt.Errorf("error reading ancestors of %s: %w", node.Label, err)
+		}
+		ancestorsOf[pkg] = ancestors
 		patches, err := supplychain.GetPatchAttributes(pkgMetadata)
 		if err != nil {
 			return fmt.Errorf("error reading patches of %s: %w", node.Label, err)
@@ -182,6 +188,12 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 	}
 	relationships = append(relationships, patchRelationships...)
 
+	ancestors, ancestorRelationships, ancestorDeclared, err := ancestorPackages(packages, ancestorsOf, len(relationships))
+	if err != nil {
+		return nil, err
+	}
+	relationships = append(relationships, ancestorRelationships...)
+
 	if subjectName == "" {
 		subjectName = "sbom"
 		subjectPURL = "sbom"
@@ -222,6 +234,9 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 	for _, license := range licenses {
 		sbomElement.Elements = append(sbomElement.Elements, license)
 	}
+	for _, ancestor := range ancestors {
+		sbomElement.Elements = append(sbomElement.Elements, ancestor)
+	}
 	for _, patch := range patches {
 		sbomElement.Elements = append(sbomElement.Elements, patch)
 	}
@@ -234,6 +249,14 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 		if agent, ok := originatorOf[pkg]; ok {
 			// An explicit originator takes precedence over the organization
 			// inferred from the purl, which is only a fallback.
+			pkg.OriginatedBy = spdx.AgentList{agents.get(agent)}
+		}
+	}
+	for _, pkg := range ancestors {
+		if agent := ancestorDeclared[pkg].Supplier; agent != nil {
+			pkg.SuppliedBy = agents.get(agent)
+		}
+		if agent := ancestorDeclared[pkg].Originator; agent != nil {
 			pkg.OriginatedBy = spdx.AgentList{agents.get(agent)}
 		}
 	}

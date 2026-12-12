@@ -1,0 +1,157 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "Bazel Supply Chain Tools SPDX generator",
+      "spdxId": "SPDXRef:SoftwareAgent-1",
+      "type": "SoftwareAgent"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "Bazel Supply Chain Tools SPDX generator",
+      "spdxId": "SPDXRef:Tool-1",
+      "type": "Tool"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "Azul Systems, Inc.",
+      "spdxId": "SPDXRef:agent-12147bae22ca10f1e5a1197af254b0d490810bbcc2b52475137b804bf9e3c7fd",
+      "type": "Organization"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "OpenJDK Community",
+      "spdxId": "SPDXRef:agent-1aed9dd596cd1bfa5802a6a63a996d0205579fe92b35bc2c8cf816b8a26830e2",
+      "type": "Organization"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "Oracle Corporation",
+      "spdxId": "SPDXRef:agent-da2c91d7452aee3e4ea3a99f1f02d718512d9b84dfb12a3e431c3124e25b71ec",
+      "type": "Organization"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "externalIdentifier": [
+        {
+          "externalIdentifierType": "cpe23",
+          "identifier": "cpe:2.3:a:oracle:openjdk:21.0.8:*:*:*:*:*:*:*",
+          "type": "ExternalIdentifier"
+        }
+      ],
+      "name": "openjdk",
+      "originatedBy": [
+        "SPDXRef:agent-1aed9dd596cd1bfa5802a6a63a996d0205579fe92b35bc2c8cf816b8a26830e2"
+      ],
+      "software_packageUrl": "pkg:generic/openjdk@21.0.8",
+      "software_packageVersion": "21.0.8",
+      "spdxId": "SPDXRef:ancestor-0",
+      "suppliedBy": "SPDXRef:agent-da2c91d7452aee3e4ea3a99f1f02d718512d9b84dfb12a3e431c3124e25b71ec",
+      "type": "software_Package"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "app",
+      "software_packageUrl": "pkg:generic/app@1.0.0",
+      "software_packageVersion": "1.0.0",
+      "spdxId": "SPDXRef:dep-0",
+      "type": "software_Package"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "zulu",
+      "originatedBy": [
+        "SPDXRef:agent-12147bae22ca10f1e5a1197af254b0d490810bbcc2b52475137b804bf9e3c7fd"
+      ],
+      "software_packageUrl": "pkg:generic/zulu@Zulu21.44%2B17-CA",
+      "software_packageVersion": "Zulu21.44+17-CA",
+      "spdxId": "SPDXRef:dep-1",
+      "suppliedBy": "SPDXRef:agent-12147bae22ca10f1e5a1197af254b0d490810bbcc2b52475137b804bf9e3c7fd",
+      "type": "software_Package"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "from": "SPDXRef:dep-0",
+      "relationshipType": "dependsOn",
+      "spdxId": "SPDXRef:rel-0",
+      "to": [
+        "SPDXRef:dep-1"
+      ],
+      "type": "Relationship"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "from": "SPDXRef:dep-1",
+      "relationshipType": "descendantOf",
+      "spdxId": "SPDXRef:rel-1",
+      "to": [
+        "SPDXRef:ancestor-0"
+      ],
+      "type": "Relationship"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "element": [
+        "SPDXRef:SoftwareAgent-1",
+        "SPDXRef:Tool-1",
+        "SPDXRef:agent-12147bae22ca10f1e5a1197af254b0d490810bbcc2b52475137b804bf9e3c7fd",
+        "SPDXRef:agent-1aed9dd596cd1bfa5802a6a63a996d0205579fe92b35bc2c8cf816b8a26830e2",
+        "SPDXRef:agent-da2c91d7452aee3e4ea3a99f1f02d718512d9b84dfb12a3e431c3124e25b71ec",
+        "SPDXRef:ancestor-0",
+        "SPDXRef:dep-0",
+        "SPDXRef:dep-1",
+        "SPDXRef:rel-0",
+        "SPDXRef:rel-1"
+      ],
+      "rootElement": [
+        "SPDXRef:dep-0"
+      ],
+      "software_sbomType": [
+        "build"
+      ],
+      "spdxId": "SPDXRef:sbom",
+      "type": "software_Sbom"
+    },
+    {
+      "@id": "_:CreationInfo-1",
+      "created": "1970-01-01T00:00:00Z",
+      "createdBy": [
+        "SPDXRef:SoftwareAgent-1"
+      ],
+      "createdUsing": [
+        "SPDXRef:Tool-1"
+      ],
+      "specVersion": "3.0.1",
+      "type": "CreationInfo"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "CC0-1.0",
+      "simplelicensing_licenseText": "NOASSERTION",
+      "spdxId": "https://spdx.org/licenses/CC0-1.0",
+      "type": "expandedlicensing_ListedLicense"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "dataLicense": "https://spdx.org/licenses/CC0-1.0",
+      "name": "app",
+      "namespaceMap": [
+        {
+          "namespace": "https://spdx.org/spdxdocs/pkg:generic%2Fapp@1.0.0#",
+          "prefix": "SPDXRef",
+          "type": "NamespaceMap"
+        }
+      ],
+      "profileConformance": [
+        "core",
+        "software"
+      ],
+      "rootElement": [
+        "SPDXRef:sbom"
+      ],
+      "spdxId": "https://spdx.org/spdxdocs/pkg:generic%2Fapp@1.0.0",
+      "type": "SpdxDocument"
+    }
+  ]
+}

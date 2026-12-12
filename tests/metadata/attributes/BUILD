@@ -1,5 +1,6 @@
 load("@bazel_skylib//rules:diff_test.bzl", "diff_test")
 load("@jq.bzl//jq:jq.bzl", "jq")
+load("@package_metadata//attributes:ancestor.bzl", "ancestor")
 load("@package_metadata//attributes:copyright_notice.bzl", "copyright_notice")
 load("@package_metadata//attributes:cpe.bzl", "cpe")
 load("@package_metadata//attributes:integrity.bzl", "integrity")
@@ -184,4 +185,36 @@ diff_test(
     name = "patch.multiple.test",
     file1 = "testdata/patch/multiple.json",
     file2 = ":patch.multiple.actual",
+)
+
+package_metadata(
+    name = "ancestor.upstream.package_metadata",
+    attributes = [":ancestor.upstream.cpe"],
+    purl = "pkg:generic/openjdk@21.0.8",
+)
+
+cpe(
+    name = "ancestor.upstream.cpe",
+    identifiers = ["cpe:2.3:a:oracle:openjdk:21.0.8:*:*:*:*:*:*:*"],
+)
+
+ancestor(
+    name = "ancestor.upstream",
+    package_metadata = ":ancestor.upstream.package_metadata",
+)
+
+# The attribute holds the path of the metadata of the ancestor. Keeps only the
+# file name, since the path contains the configuration.
+jq(
+    name = "ancestor.upstream.actual",
+    srcs = [":ancestor.upstream"],
+    out = "ancestor.upstream.actual.json",
+    args = ["-S"],
+    filter = '.package_metadata |= (split("/") | last)',
+)
+
+diff_test(
+    name = "ancestor.upstream.test",
+    file1 = "testdata/ancestor/upstream.json",
+    file2 = ":ancestor.upstream.actual",
 )

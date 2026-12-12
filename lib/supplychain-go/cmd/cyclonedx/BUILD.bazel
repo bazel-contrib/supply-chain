@@ -24,6 +24,7 @@ go_binary(
 go_test(
     name = "cyclonedx_test",
     srcs = [
+        "ancestor_test.go",
         "cyclonedx_test.go",
         "pedigree_test.go",
     ],

@@ -2,7 +2,10 @@
 # See ../golden_test.bzl to update them.
 
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
+load("@package_metadata//attributes:ancestor.bzl", "ancestor")
 load("@package_metadata//attributes:cpe.bzl", "cpe")
+load("@package_metadata//attributes:originator.bzl", "originator")
+load("@package_metadata//attributes:supplier.bzl", "supplier")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 load("@supply_chain_tools//sbom:cyclonedx.bzl", "cyclonedx")
 load("@supply_chain_tools//sbom:sbom.bzl", "sbom")
@@ -442,4 +445,105 @@ cyclonedx_expected_failure(
 build_test(
     name = "malformed_cpe_cyclonedx_test",
     targets = [":malformed_cpe_cyclonedx"],
+)
+
+# A package derived from another one, such as a JDK distribution built from
+# OpenJDK. The ancestor is described by a `package_metadata` of its own, and is
+# reported as a CycloneDX `pedigree.ancestor` and as an SPDX package that the
+# package is a descendant of. Its CPE lets a tool match the CVEs of the
+# upstream project.
+supplier(
+    name = "azul_supplier",
+    entity_name = "Azul Systems, Inc.",
+)
+
+originator(
+    name = "azul_originator",
+    entity_name = "Azul Systems, Inc.",
+)
+
+cpe(
+    name = "openjdk_cpe",
+    identifiers = ["cpe:2.3:a:oracle:openjdk:21.0.8:*:*:*:*:*:*:*"],
+)
+
+supplier(
+    name = "openjdk_supplier",
+    entity_name = "Oracle Corporation",
+)
+
+originator(
+    name = "openjdk_originator",
+    entity_name = "OpenJDK Community",
+)
+
+package_metadata(
+    name = "openjdk_metadata",
+    attributes = [
+        ":openjdk_cpe",
+        ":openjdk_originator",
+        ":openjdk_supplier",
+    ],
+    purl = "pkg:generic/openjdk@21.0.8",
+)
+
+ancestor(
+    name = "openjdk_ancestor",
+    package_metadata = ":openjdk_metadata",
+)
+
+package_metadata(
+    name = "zulu_metadata",
+    attributes = [
+        ":azul_originator",
+        ":azul_supplier",
+        ":openjdk_ancestor",
+    ],
+    purl = "pkg:generic/zulu@Zulu21.44%2B17-CA",
+)
+
+filegroup(
+    name = "zulu",
+    applicable_licenses = [":zulu_metadata"],
+)
+
+filegroup(
+    name = "ancestor_app",
+    srcs = [":zulu"],
+    applicable_licenses = [":app_metadata"],
+)
+
+sbom(
+    name = "ancestor_sbom",
+    target = ":ancestor_app",
+)
+
+[
+    [
+        spdx(
+            name = "ancestor_{}".format(name),
+            format = format,
+            sbom = ":ancestor_sbom",
+        ),
+        sbom_golden_test(
+            name = "ancestor_{}_golden_test".format(name),
+            golden = "testdata/ancestor_{}.json".format(name),
+            report = ":ancestor_{}".format(name),
+        ),
+    ]
+    for name, format in {
+        "spdx": "json-ld",
+        "spdx_2_3": "json",
+    }.items()
+]
+
+cyclonedx(
+    name = "ancestor_cyclonedx",
+    sbom = ":ancestor_sbom",
+)
+
+sbom_golden_test(
+    name = "ancestor_cyclonedx_golden_test",
+    golden = "testdata/ancestor_cyclonedx.json",
+    report = ":ancestor_cyclonedx",
 )
