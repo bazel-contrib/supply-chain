@@ -109,6 +109,13 @@ func ancestorComponentsOf(ancestors []*supplychain.AncestorAttribute) ([]cdx.Com
 				component.Properties = &properties
 			}
 		}
+		if len(a.Ancestors) > 0 {
+			nested, err := ancestorComponentsOf(a.Ancestors)
+			if err != nil {
+				return nil, err
+			}
+			component.Pedigree = &cdx.Pedigree{Ancestors: &nested}
+		}
 		components = append(components, component)
 	}
 	return components, nil

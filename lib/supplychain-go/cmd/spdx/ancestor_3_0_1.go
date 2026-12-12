@@ -16,7 +16,10 @@ func ancestorPackages(packages []*spdx.Package, ancestorsOf map[*spdx.Package][]
 	var relationships []*spdx.Relationship
 	byKey := make(map[string]*spdx.Package)
 	declared := make(map[*spdx.Package]*supplychain.AncestorAttribute)
-	for _, pkg := range packages {
+	// The packages of ancestors are queued too, for the ancestors they declare.
+	queue := append([]*spdx.Package(nil), packages...)
+	for i := 0; i < len(queue); i++ {
+		pkg := queue[i]
 		for _, a := range ancestorsOf[pkg] {
 			ancestor, ok := byKey[a.Key()]
 			if !ok {
@@ -45,6 +48,8 @@ func ancestorPackages(packages []*spdx.Package, ancestorsOf map[*spdx.Package][]
 					})
 				}
 				byKey[a.Key()] = ancestor
+				ancestorsOf[ancestor] = a.Ancestors
+				queue = append(queue, ancestor)
 				declared[ancestor] = a
 				ancestors = append(ancestors, ancestor)
 			}

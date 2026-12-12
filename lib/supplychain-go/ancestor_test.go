@@ -84,3 +84,22 @@ func TestAncestorAttributeParser(t *testing.T) {
 		})
 	}
 }
+
+func TestAncestorAttributeParserFollowsAncestorsOfAncestors(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, content string) string {
+		path := filepath.Join(dir, name)
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
+		return path
+	}
+	openjdk := write("openjdk.json", `{"label":"//:openjdk","purl":"pkg:generic/openjdk@25.0.5.1","attributes":{}}`)
+	toOpenJDK := write("to-openjdk.json", `{"package_metadata":"`+openjdk+`"}`)
+	source := write("source.json", `{"label":"//:source","purl":"pkg:github/adoptium/jdk25u@jdk-25.0.5.1","attributes":{"build.bazel.attribute.ancestor":["`+toOpenJDK+`"]}}`)
+
+	got, err := AncestorAttributeDescriptor.Parser(strings.NewReader(`{"package_metadata":"` + source + `"}`))
+	require.NoError(t, err)
+	assert.Equal(t, "//:source", got.Label)
+	require.Len(t, got.Ancestors, 1)
+	assert.Equal(t, "//:openjdk", got.Ancestors[0].Label)
+	assert.Empty(t, got.Ancestors[0].Ancestors)
+}

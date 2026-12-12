@@ -33,6 +33,8 @@ type AncestorAttribute struct {
 	// Originator is the originator of the ancestor, or nil if it does not
 	// declare one.
 	Originator *PackageAgent
+	// Ancestors are the ancestors of the ancestor, in declaration order.
+	Ancestors []*AncestorAttribute
 }
 
 // ParsedPURL returns the parsed package URL of the ancestor.
@@ -56,7 +58,12 @@ type ancestorAttributeFile struct {
 // `PackageMetadata`.
 var AncestorAttributeDescriptor = PackageAttributeDescriptor[AncestorAttribute]{
 	Kind: AncestorAttributeKind,
-	Parser: func(r io.Reader) (*AncestorAttribute, error) {
+}
+
+// The parser reads the ancestors of the ancestor, so it is set here to break
+// the initialization cycle.
+func init() {
+	AncestorAttributeDescriptor.Parser = func(r io.Reader) (*AncestorAttribute, error) {
 		var file ancestorAttributeFile
 		decoder := json.NewDecoder(r)
 		decoder.DisallowUnknownFields()
@@ -87,8 +94,11 @@ var AncestorAttributeDescriptor = PackageAttributeDescriptor[AncestorAttribute]{
 		if a.Originator, err = GetOriginatorAttribute(m); err != nil {
 			return nil, fmt.Errorf("invalid ancestor attribute: %s: %w", a.Label, err)
 		}
+		if a.Ancestors, err = GetAncestorAttributes(m); err != nil {
+			return nil, fmt.Errorf("invalid ancestor attribute: %s: %w", a.Label, err)
+		}
 		return a, nil
-	},
+	}
 }
 
 // GetAncestorAttributes returns the ancestor attributes of the
