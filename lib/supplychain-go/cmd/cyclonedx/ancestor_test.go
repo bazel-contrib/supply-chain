@@ -146,3 +146,26 @@ func TestGenerateBOM_RejectsMissingAncestorMetadata(t *testing.T) {
 		t.Error("an ancestor whose package_metadata is missing must fail the generator")
 	}
 }
+
+func TestGenerateBOM_NestsAncestorsOfAncestors(t *testing.T) {
+	dir := t.TempDir()
+	openjdk := writeAncestor(t, dir, ancestorSpec{label: "//:openjdk", purl: "pkg:generic/openjdk@25.0.5.1"})
+	sourceMetadata := writeFile(t, dir, "source.package-metadata.json",
+		`{"label":"//:source","purl":"pkg:github/adoptium/jdk25u@jdk-25","attributes":{"build.bazel.attribute.ancestor":["`+openjdk+`"]}}`)
+	source := writeFile(t, dir, "source.package-attribute.json", `{"package_metadata":"`+sourceMetadata+`"}`)
+	meta := writeFile(t, dir, "dep.json", `{"label":"//lib:dep","purl":"pkg:generic/temurin@25","attributes":{"build.bazel.attribute.ancestor":["`+source+`"]}}`)
+	node := sbom.NodeConfig{Label: "//lib:dep", MetadataFile: meta}
+	bom, err := GenerateBOM(sbom.GraphConfig{Nodes: []sbom.NodeConfig{node}},
+		sbom.Classifications{Dependencies: sbom.DependencyNodes{Direct: []sbom.NodeConfig{node}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ancestors := *(*bom.Components)[0].Pedigree.Ancestors
+	if len(ancestors) != 1 || ancestors[0].Name != "adoptium/jdk25u" || ancestors[0].Pedigree == nil {
+		t.Fatalf("ancestors = %+v", ancestors)
+	}
+	nested := *ancestors[0].Pedigree.Ancestors
+	if len(nested) != 1 || nested[0].Name != "openjdk" || nested[0].Version != "25.0.5.1" {
+		t.Errorf("nested ancestors = %+v", nested)
+	}
+}

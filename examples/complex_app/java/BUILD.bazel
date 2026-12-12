@@ -93,6 +93,18 @@ package_metadata(
     purl = "pkg:generic/zulu@Zulu25.38%2B201-CA",
 )
 
+# Temurin is built from Adoptium's jdk25u, which is itself derived from OpenJDK.
+package_metadata(
+    name = "temurin_source_metadata",
+    attributes = [":openjdk_ancestor"],
+    purl = "pkg:github/adoptium/jdk25u@jdk-25.0.5.1%2B2",
+)
+
+ancestor(
+    name = "temurin_source_ancestor",
+    package_metadata = ":temurin_source_metadata",
+)
+
 supplier(
     name = "temurin_supplier",
     entity_name = "Eclipse Adoptium",
@@ -108,7 +120,7 @@ originator(
 package_metadata(
     name = "temurin_metadata",
     attributes = [
-        ":openjdk_ancestor",
+        ":temurin_source_ancestor",
         ":temurin_originator",
         ":temurin_supplier",
     ],
