@@ -1,0 +1,23 @@
+{
+  "expression": {
+    "operator": "OR",
+    "operands": [
+      {
+        "kind": {
+          "identifier": "MIT",
+          "name": "MIT License",
+          "text": "testdata/LICENSE-MIT"
+        }
+      },
+      {
+        "kind": {
+          "identifier": "Apache-2.0",
+          "name": "Apache License 2.0",
+          "text": "testdata/LICENSE-APACHE"
+        }
+      }
+    ]
+  },
+  "kind": null,
+  "label": "@@//:texts_license"
+}

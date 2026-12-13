@@ -34,6 +34,7 @@ go_test(
     name = "supplychain-go_test",
     srcs = [
         "integrity_test.go",
+        "license_test.go",
         "package_metadata_test.go",
         "patch_test.go",
     ],

@@ -111,6 +111,21 @@ license(
     tags = ["manual"],
 )
 
+license(
+    name = "texts_license",
+    expression = "MIT OR Apache-2.0",
+    texts = {
+        "MIT": "testdata/LICENSE-MIT",
+        "apache-2.0": "testdata/LICENSE-APACHE",
+    },
+)
+
+license_json_test(
+    name = "license_json_texts_test",
+    expected = "testdata/texts.license.json",
+    license = ":texts_license",
+)
+
 license_expression_parsing_tests(
     name = "license_expression_parsing_tests",
     kinds = [

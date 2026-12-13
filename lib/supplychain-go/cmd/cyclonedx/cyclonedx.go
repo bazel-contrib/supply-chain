@@ -105,7 +105,7 @@ func main() {
 	}
 
 	// cyclonedx-go defaults to a newer spec than the validator supports.
-	if err := encoder.EncodeVersion(bom, cdx.SpecVersion1_6); err != nil {
+	if err := encoder.EncodeVersion(bom, cdx.SpecVersion1_7); err != nil {
 		fmt.Fprintf(os.Stderr, "Error encoding BOM: %v\n", err)
 		os.Exit(1)
 	}
@@ -116,7 +116,7 @@ func main() {
 	}
 
 	if validatorPath != "" {
-		if err := sbom.RunValidator(validatorPath, "validate", "--input-file", outPath, "--input-format", format, "--input-version", "v1_6", "--fail-on-errors"); err != nil {
+		if err := sbom.RunValidator(validatorPath, "validate", "--input-file", outPath, "--input-format", format, "--input-version", "v1_7", "--fail-on-errors"); err != nil {
 			fmt.Fprintf(os.Stderr, "Error validating BOM: %v\n", err)
 			os.Exit(1)
 		}
@@ -198,7 +198,10 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 		if err != nil {
 			return cdx.Component{}, fmt.Errorf("error reading license of %s: %w", node.Label, err)
 		}
-		component.Licenses = licensesOf(licenseAttribute)
+		component.Licenses, err = licensesOf(licenseAttribute)
+		if err != nil {
+			return cdx.Component{}, fmt.Errorf("error reading the license texts of %s: %w", node.Label, err)
+		}
 
 		integrity, err := supplychain.GetIntegrityAttribute(pkgMetadata)
 		if err != nil {
@@ -365,15 +368,26 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 
 // licensesOf converts the license attribute of a package to CycloneDX: a
 // license identified by its SPDX identifier, or by its name if it is custom.
-// Anything else is an SPDX license expression.
-func licensesOf(attribute *supplychain.LicenseAttribute) *cdx.Licenses {
+// Anything else is an SPDX license expression, with the text of each of its
+// licenses and exceptions that has a license file of its own as the
+// `expressionDetails`, which CycloneDX 1.7 relates to the identifiers of the
+// expression.
+func licensesOf(attribute *supplychain.LicenseAttribute) (*cdx.Licenses, error) {
 	if attribute == nil {
-		return nil
+		return nil, nil
 	}
 
 	root := attribute.Root()
 	if !root.IsSingle() || root.OrLater {
-		return &cdx.Licenses{{Expression: root.String()}}
+		choice := cdx.LicenseChoice{Expression: root.String()}
+		details, err := expressionDetailsOf(root)
+		if err != nil {
+			return nil, err
+		}
+		if len(details) > 0 {
+			choice.ExpressionDetails = &details
+		}
+		return &cdx.Licenses{choice}, nil
 	}
 	kind := root.Kind
 	license := cdx.License{ID: kind.Identifier}
@@ -383,7 +397,49 @@ func licensesOf(attribute *supplychain.LicenseAttribute) *cdx.Licenses {
 			license.Name = kind.Identifier
 		}
 	}
-	return &cdx.Licenses{{License: &license}}
+	return &cdx.Licenses{{License: &license}}, nil
+}
+
+// expressionDetailsOf returns the text of every license and exception of the
+// expression that has a license file of its own, keyed by the identifier it
+// has in the rendered expression.
+func expressionDetailsOf(root supplychain.LicenseExpression) ([]cdx.LicenseExpressionDetail, error) {
+	var details []cdx.LicenseExpressionDetail
+	seen := map[string]bool{}
+	add := func(id string, kind supplychain.LicenseKind) error {
+		if !kind.HasOwnText() || seen[id] {
+			return nil
+		}
+		seen[id] = true
+		content, err := os.ReadFile(kind.Text)
+		if err != nil {
+			return err
+		}
+		details = append(details, cdx.LicenseExpressionDetail{
+			LicenseIdentifier: id,
+			Text:              &cdx.AttachedText{ContentType: "text/plain", Content: string(content)},
+		})
+		return nil
+	}
+	var walk func(e supplychain.LicenseExpression) error
+	walk = func(e supplychain.LicenseExpression) error {
+		switch {
+		case e.IsSingle():
+			return add(e.LeafID(), *e.Kind)
+		case e.Operator == supplychain.LicenseWith:
+			if err := walk(e.Operands[0]); err != nil {
+				return err
+			}
+			return add(e.Exception.RefID(true), *e.Exception)
+		}
+		for _, o := range e.Operands {
+			if err := walk(o); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return details, walk(root)
 }
 
 var hashAlgorithms = map[string]cdx.HashAlgorithm{

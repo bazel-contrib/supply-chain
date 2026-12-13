@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 
 	supplychain "github.com/bazel-contrib/supply-chain/lib/supplychain-go"
 	spdx "github.com/spdx/tools-golang/spdx/v3/v3_0"
@@ -46,7 +45,7 @@ func declaredLicenses(packages []*spdx.Package, licenseOf map[*spdx.Package]*sup
 			continue
 		}
 		root := attribute.Root()
-		text, err := licenseText(attribute)
+		text, err := attribute.Texts()
 		if err != nil {
 			return nil, nil, fmt.Errorf("reading the license text of %s: %w", pkg.Name, err)
 		}
@@ -64,27 +63,17 @@ func declaredLicenses(packages []*spdx.Package, licenseOf map[*spdx.Package]*sup
 	return c.elements, relationships, nil
 }
 
-// licenseText returns the content of the license file of the package, which
-// is the text of every custom license and exception of its expression.
-func licenseText(attribute *supplychain.LicenseAttribute) (string, error) {
-	if attribute.Text == "" {
-		return "", nil
-	}
-	content, err := os.ReadFile(attribute.Text)
-	return string(content), err
-}
-
-func (c *licenseCollector) node(e supplychain.LicenseExpression, text string) (spdx.AnyLicenseInfo, error) {
+func (c *licenseCollector) node(e supplychain.LicenseExpression, texts map[string]string) (spdx.AnyLicenseInfo, error) {
 	switch {
 	case e.IsSingle():
-		license := c.license(*e.Kind, text)
+		license := c.license(*e.Kind, texts[e.Kind.Identifier])
 		if e.OrLater {
 			return &spdx.OrLaterOperator{ID: c.nodeID("OrLaterOperator"), SubjectLicense: license}, nil
 		}
 		return license, nil
 	case e.Operator == supplychain.LicenseWith:
 		leaf := e.Operands[0]
-		license := c.license(*leaf.Kind, text)
+		license := c.license(*leaf.Kind, texts[leaf.Kind.Identifier])
 		var subject spdx.AnyExtendableLicense = license
 		if leaf.OrLater {
 			subject = &spdx.OrLaterOperator{ID: c.nodeID("OrLaterOperator"), SubjectLicense: license}
@@ -92,7 +81,7 @@ func (c *licenseCollector) node(e supplychain.LicenseExpression, text string) (s
 		return &spdx.WithAdditionOperator{
 			ID:                       c.nodeID("WithAdditionOperator"),
 			SubjectExtendableLicense: subject,
-			SubjectAddition:          c.addition(*e.Exception, text),
+			SubjectAddition:          c.addition(*e.Exception, texts[e.Exception.Identifier]),
 		}, nil
 	}
 
@@ -104,7 +93,7 @@ func (c *licenseCollector) node(e supplychain.LicenseExpression, text string) (s
 	id := c.nodeID(kind)
 	var members spdx.LicenseInfoList
 	for _, operand := range e.Operands {
-		member, err := c.node(operand, text)
+		member, err := c.node(operand, texts)
 		if err != nil {
 			return nil, err
 		}

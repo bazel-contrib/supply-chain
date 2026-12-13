@@ -3,6 +3,8 @@
 
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@package_metadata//attributes:cpe.bzl", "cpe")
+load("@package_metadata//licenses/rules:license.bzl", "license")
+load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 load("@supply_chain_tools//sbom:cyclonedx.bzl", "cyclonedx")
 load("@supply_chain_tools//sbom:sbom.bzl", "sbom")
@@ -443,3 +445,73 @@ build_test(
     name = "malformed_cpe_cyclonedx_test",
     targets = [":malformed_cpe_cyclonedx"],
 )
+
+# A license expression with a license file per identifier: `MIT` has its own
+# text, `Apache-2.0` has none, and the custom `LicenseRef-acme` has its own.
+license_kind(
+    name = "acme_kind",
+    full_name = "ACME License",
+    identifier = "LicenseRef-acme",
+)
+
+license(
+    name = "texts_license",
+    expression = "MIT OR Apache-2.0 OR LicenseRef-acme",
+    kinds = [":acme_kind"],
+    texts = {
+        "MIT": "testdata/licenses/LICENSE-MIT",
+        "LicenseRef-acme": "testdata/licenses/LICENSE-ACME",
+    },
+)
+
+package_metadata(
+    name = "texts_metadata",
+    attributes = [":texts_license"],
+    purl = "pkg:generic/texts@1.0.0",
+)
+
+filegroup(
+    name = "texts",
+    applicable_licenses = [":texts_metadata"],
+)
+
+filegroup(
+    name = "texts_app",
+    srcs = [":texts"],
+    applicable_licenses = [":app_metadata"],
+)
+
+sbom(
+    name = "texts_sbom",
+    target = ":texts_app",
+)
+
+cyclonedx(
+    name = "texts_cyclonedx",
+    sbom = ":texts_sbom",
+)
+
+sbom_golden_test(
+    name = "texts_cyclonedx_golden_test",
+    golden = "testdata/texts_cyclonedx.json",
+    report = ":texts_cyclonedx",
+)
+
+[
+    [
+        spdx(
+            name = "texts_{}".format(name),
+            format = format,
+            sbom = ":texts_sbom",
+        ),
+        sbom_golden_test(
+            name = "texts_{}_golden_test".format(name),
+            golden = "testdata/texts_{}.json".format(name),
+            report = ":texts_{}".format(name),
+        ),
+    ]
+    for name, format in {
+        "spdx": "json-ld",
+        "spdx_2_3": "json",
+    }.items()
+]

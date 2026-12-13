@@ -20,11 +20,53 @@ _SPDX_IDS = {
 
 _SPDX_PACKAGE = "//licenses/spdx"
 
-def _identifier_json(info):
+_LicensePartInfo = provider(
+    doc = "A license or exception of an expression, with its own license text.",
+    fields = {
+        "kind": "The `LicenseKindInfo` or `LicenseExceptionInfo` of the part.",
+        "text": "The `File` with the text of the part, or `None`.",
+    },
+)
+
+def _license_part_impl(ctx):
+    wanted = ctx.attr.identifier.lower()
+    for k in ctx.attr.kinds:
+        info = k[LicenseKindInfo] if LicenseKindInfo in k else k[LicenseExceptionInfo]
+        if info.identifier.lower() == wanted:
+            return [
+                _LicensePartInfo(kind = info, text = ctx.file.text),
+                DefaultInfo(files = depset([ctx.file.text] if ctx.file.text else [])),
+            ]
+    fail("no license kind for '{}'; pass it in `kinds`".format(ctx.attr.identifier))
+
+# A part is one license or exception of the `expression` of a `license`, with
+# the text of its own license file. The `license` macro declares one per
+# identifier of the expression and the `license` rule recomposes them.
+_license_part = rule(
+    implementation = _license_part_impl,
+    attrs = {
+        "identifier": attr.string(mandatory = True),
+        "kinds": attr.label_list(
+            providers = [
+                [LicenseKindInfo],
+                [LicenseExceptionInfo],
+            ],
+        ),
+        "text": attr.label(
+            allow_single_file = True,
+        ),
+    },
+    provides = [_LicensePartInfo],
+)
+
+def _identifier_json(info, texts = {}):
     """Returns the JSON of a license identifier, flagging non-SPDX identifiers as custom."""
     result = {"identifier": info.identifier, "name": info.name}
     if _SPDX_IDS.get(info.identifier.lower()) != info.identifier:
         result["custom"] = True
+    text = texts.get(info.identifier.lower())
+    if text:
+        result["text"] = text.path
     return result
 
 def _children(node, key):
@@ -35,7 +77,7 @@ def _children(node, key):
         return [(node["license"], key + ".w")]
     return []
 
-def _build_graph(tree, kinds, exceptions):
+def _build_graph(tree, kinds, exceptions, texts):
     """Converts a parsed expression into `LicenseExpressionInfo`s.
 
     Starlark forbids recursion, so this builds bottom-up over an explicit
@@ -73,7 +115,7 @@ def _build_graph(tree, kinds, exceptions):
             jsons[key] = {
                 "operator": "WITH",
                 "operands": child_jsons,
-                "exception": _identifier_json(exception),
+                "exception": _identifier_json(exception, texts),
             }
         else:
             kind_id = canonical_id(node["id"], _SPDX_IDS).lower()
@@ -82,7 +124,7 @@ def _build_graph(tree, kinds, exceptions):
                 fail("'{}' is a license exception and can only follow 'WITH'".format(exception.identifier))
             kind = kinds[kind_id]
             info = LicenseExpressionInfo(kind = kind, or_later = node["or_later"])
-            jsons[key] = {"kind": _identifier_json(kind)}
+            jsons[key] = {"kind": _identifier_json(kind, texts)}
             if node["or_later"]:
                 jsons[key]["or_later"] = True
         built[key] = info
@@ -95,6 +137,8 @@ def _license_impl(ctx):
     attribute = {
         "label": str(ctx.label),
     }
+    parts = [p[_LicensePartInfo] for p in ctx.attr.parts]
+    texts = {p.kind.identifier.lower(): p.text for p in parts if p.text}
     if ctx.attr.kind:
         kind = ctx.attr.kind[LicenseKindInfo]
         attribute["expression"] = {"kind": _identifier_json(kind)}
@@ -113,7 +157,7 @@ def _license_impl(ctx):
         for kind_id in license_expression_ids(tree, _SPDX_IDS):
             if kind_id.lower() not in kinds and kind_id.lower() not in exceptions:
                 fail("no license kind for '{}' in expression '{}'; pass it in `kinds`".format(kind_id, ctx.attr.expression))
-        expression, attribute["expression"] = _build_graph(tree, kinds, exceptions)
+        expression, attribute["expression"] = _build_graph(tree, kinds, exceptions, texts)
 
     # Deprecated: `kind` is kept for tools that predate `expression`. It is
     # only set for a single license without `+`, which they can represent.
@@ -125,6 +169,7 @@ def _license_impl(ctx):
     if ctx.attr.text:
         attribute["text"] = ctx.file.text.path
         files.append(ctx.attr.text[DefaultInfo].files)
+    files.extend([depset([t]) for t in texts.values()])
 
     output = ctx.actions.declare_file("{}.package-attribute.json".format(ctx.attr.name))
     ctx.actions.write(
@@ -164,6 +209,9 @@ _license = rule(
                 [LicenseExceptionInfo],
             ],
         ),
+        "parts": attr.label_list(
+            providers = [_LicensePartInfo],
+        ),
         "text": attr.label(
             mandatory = False,
             allow_single_file = True,
@@ -179,6 +227,7 @@ def license(
         kind = None,
         expression = None,
         kinds = None,
+        texts = None,
         text = None,
         # Common attributes (subset since this target is non-configurable).
         tags = None,
@@ -331,8 +380,8 @@ def license(
     leaf     = { "kind": kind [, "or_later": true] }
     with     = { "operator": "WITH", "operands": [ leaf ], "exception": exception }
     compound = { "operator": "AND" / "OR", "operands": 2*node }
-    kind     = { "identifier": string, "name": string [, "custom": true] }
-    exception = { "identifier": string, "name": string [, "custom": true] }
+    kind     = { "identifier": string, "name": string [, "custom": true] [, "text": string] }
+    exception = { "identifier": string, "name": string [, "custom": true] [, "text": string] }
     ```
 
     `WITH` binds tighter than `AND`, which binds tighter than `OR`. Nested
@@ -346,6 +395,7 @@ def license(
     | `*.kind.name` | The `full_name` of a `license_kind`. |
     | `*.exception.identifier` | The `identifier` of a `license_exception`, in its canonical spelling for SPDX identifiers. |
     | `*.exception.name` | The `full_name` of a `license_exception`. |
+    | `*.kind.text`, `*.exception.text` | The path of the license file of this identifier, relative to the execution root, from `texts`. Absent if the identifier has no entry in `texts`, in which case tools fall back to the top-level `text`. |
     | `*.kind.custom` | `true` if the identifier is not on the SPDX license list. Absent otherwise. |
     | `*.or_later` | `true` on a leaf that was followed by `+` in the `expression` (e.g., `GPL-3.0+`), meaning that the license or any later version applies. Absent otherwise. |
     | `kind` | Deprecated, for tools that predate `expression`. The `{"identifier", "name"}` kind when the license is a single license without `+`, otherwise `null`. Tools should read `expression` instead. |
@@ -382,6 +432,9 @@ def license(
       visibility: The visibility of this target.
     """
 
+    parts = []
+    if texts and not expression:
+        fail("`texts` requires an `expression`; use `text` for a single `kind`")
     if expression:
         # Every SPDX identifier resolves to its predeclared license target;
         # `kinds` supplies custom `LicenseRef-` and `AdditionRef-` identifiers.
@@ -394,7 +447,33 @@ def license(
             for i in license_expression_ids(parsed, _SPDX_IDS)
             if _SPDX_IDS.get(i.lower()) == i
         ]
-        kinds = list(kinds or []) + [k for k in predeclared if k not in extra]
+        all_kinds = list(kinds or []) + [k for k in predeclared if k not in extra]
+
+        # The expression is split into independent targets, one per license or
+        # exception, each with the text of its own license file. The
+        # `_license` rule recomposes them.
+        if "error" not in parsed:
+            ids = license_expression_ids(parsed, _SPDX_IDS)
+            by_id = {canonical_id(i, _SPDX_IDS).lower(): i for i in ids}
+            part_texts = {}
+            for key, label in (texts or {}).items():
+                canonical = by_id.get(key.lower())
+                if not canonical:
+                    fail("`texts` has an entry for '{}', which is not in the expression '{}'; it has {}".format(key, expression, ", ".join(ids)))
+                part_texts[canonical] = label
+            for i in ids:
+                part_name = "{}.{}".format(name, i)
+                _license_part(
+                    name = part_name,
+                    identifier = i,
+                    kinds = all_kinds,
+                    text = part_texts.get(i),
+                    tags = tags,
+                    visibility = visibility,
+                    applicable_licenses = [],
+                )
+                parts.append(part_name)
+        kinds = all_kinds
 
     _license(
         # `_license` attributes.
@@ -402,6 +481,7 @@ def license(
         kind = kind,
         expression = expression,
         kinds = kinds,
+        parts = parts,
         text = text,
 
         # Common attributes.

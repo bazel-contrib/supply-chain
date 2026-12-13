@@ -25,6 +25,7 @@ go_test(
     name = "cyclonedx_test",
     srcs = [
         "cyclonedx_test.go",
+        "license_test.go",
         "pedigree_test.go",
     ],
     embed = [":cyclonedx_lib"],

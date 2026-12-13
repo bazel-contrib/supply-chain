@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	supplychain "github.com/bazel-contrib/supply-chain/lib/supplychain-go"
@@ -27,13 +26,9 @@ func declaredLicenses23(packages []*spdx.Package, licenseOf map[*spdx.Package]*s
 		if !ok {
 			continue
 		}
-		text := "NOASSERTION"
-		if attribute.Text != "" {
-			content, err := os.ReadFile(attribute.Text)
-			if err != nil {
-				return nil, fmt.Errorf("reading the license text of %s: %w", pkg.PackageName, err)
-			}
-			text = string(content)
+		text, err := attribute.Texts()
+		if err != nil {
+			return nil, fmt.Errorf("reading the license text of %s: %w", pkg.PackageName, err)
 		}
 		declared, err := c.render(attribute.Root(), text)
 		if err != nil {
@@ -52,19 +47,19 @@ type licenseCollector23 struct {
 
 // render writes the expression, with the ids of its custom licenses. It fails
 // on an expression that SPDX 2.3 cannot represent.
-func (c *licenseCollector23) render(e supplychain.LicenseExpression, text string) (string, error) {
+func (c *licenseCollector23) render(e supplychain.LicenseExpression, texts map[string]string) (string, error) {
 	switch {
 	case e.IsSingle():
-		return c.leaf(e, text), nil
+		return c.leaf(e, texts), nil
 	case e.Operator == supplychain.LicenseWith:
 		if e.Exception.IsCustom() {
 			return "", fmt.Errorf("the custom exception %s in %q cannot be represented in SPDX 2.3, which only allows exceptions of the SPDX list; use format = \"json-ld\" (SPDX 3.0.1) or an exception of the SPDX list", e.Exception.Identifier, e.String())
 		}
-		return c.leaf(e.Operands[0], text) + " WITH " + e.Exception.Identifier, nil
+		return c.leaf(e.Operands[0], texts) + " WITH " + e.Exception.Identifier, nil
 	}
 	parts := make([]string, len(e.Operands))
 	for i, operand := range e.Operands {
-		part, err := c.render(operand, text)
+		part, err := c.render(operand, texts)
 		if err != nil {
 			return "", err
 		}
@@ -76,9 +71,13 @@ func (c *licenseCollector23) render(e supplychain.LicenseExpression, text string
 	return strings.Join(parts, " "+string(e.Operator)+" "), nil
 }
 
-func (c *licenseCollector23) leaf(e supplychain.LicenseExpression, text string) string {
+func (c *licenseCollector23) leaf(e supplychain.LicenseExpression, texts map[string]string) string {
 	if !e.Kind.IsCustom() {
 		return e.LeafID()
+	}
+	text, ok := texts[e.Kind.Identifier]
+	if !ok {
+		text = "NOASSERTION"
 	}
 	if e.OrLater {
 		// SPDX only allows `+` after a license of the SPDX list.
