@@ -1,9 +1,10 @@
 package supplychain
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -17,14 +18,21 @@ func TestLicenseAttributeTexts(t *testing.T) {
 	if err := os.WriteFile(pkg, []byte("whole package"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a, err := LicenseAttributeDescriptor.Parser(strings.NewReader(`{
+	fixture, err := json.Marshal(map[string]any{
 		"label": "//:l",
-		"text": "` + pkg + `",
-		"expression": {"operator": "OR", "operands": [
-			{"kind": {"identifier": "MIT", "name": "MIT License", "text": "` + mit + `"}},
-			{"kind": {"identifier": "Apache-2.0", "name": "Apache License 2.0"}}
-		]}
-	}`))
+		"text":  pkg,
+		"expression": map[string]any{
+			"operator": "OR",
+			"operands": []any{
+				map[string]any{"kind": map[string]any{"identifier": "MIT", "name": "MIT License", "text": mit}},
+				map[string]any{"kind": map[string]any{"identifier": "Apache-2.0", "name": "Apache License 2.0"}},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := LicenseAttributeDescriptor.Parser(bytes.NewReader(fixture))
 	if err != nil {
 		t.Fatal(err)
 	}
