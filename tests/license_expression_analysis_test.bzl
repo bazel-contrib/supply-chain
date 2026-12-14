@@ -2,6 +2,7 @@
 
 load("@package_metadata//licenses:defs.bzl", "LicenseExpressionInfo")
 load("@package_metadata//licenses/rules:license.bzl", "license")
+load("@package_metadata//licenses/rules:license_conjunction.bzl", "license_conjunction")
 load("@rules_testing//lib:analysis_test.bzl", "analysis_test")
 load("@rules_testing//lib:truth.bzl", "matching")
 
@@ -12,6 +13,20 @@ def license_expression_failure_test(*, name, message, expression = None, kind = 
         expression = expression,
         kind = kind,
         kinds = kinds,
+        tags = ["manual"],
+    )
+    analysis_test(
+        name = name,
+        impl = lambda env, target: _failure_impl(env, target, message),
+        target = name + "_license",
+        expect_failure = True,
+    )
+
+def license_group_failure_test(*, name, message, licenses):
+    """Asserts that analyzing a `license_conjunction` of `licenses` fails with `message`."""
+    license_conjunction(
+        name = name + "_license",
+        licenses = licenses,
         tags = ["manual"],
     )
     analysis_test(

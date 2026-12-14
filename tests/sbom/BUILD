@@ -1,7 +1,7 @@
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@package_metadata//licenses/rules:license.bzl", "license")
-load("@package_metadata//licenses/rules:license_exception.bzl", "license_exception")
+load("@package_metadata//licenses/rules:license_exception_kind.bzl", "license_exception_kind")
 load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 load("@supply_chain_tools//sbom:cyclonedx.bzl", "cyclonedx")
@@ -40,7 +40,7 @@ package_metadata(
     purl = "pkg:generic/custom@1.0.0",
 )
 
-license_exception(
+license_exception_kind(
     name = "acme_linking_kind",
     full_name = "ACME linking exception",
     identifier = "AdditionRef-acme-linking",

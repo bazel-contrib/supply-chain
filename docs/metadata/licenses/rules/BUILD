@@ -19,7 +19,10 @@ load("@stardoc//stardoc:stardoc.bzl", "stardoc")
     ]
     for file in [
         "license",
+        "license_conjunction",
+        "license_disjunction",
         "license_exception",
+        "license_exception_kind",
         "license_kind",
     ]
 ]

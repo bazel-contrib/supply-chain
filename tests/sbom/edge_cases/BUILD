@@ -4,6 +4,10 @@
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@package_metadata//attributes:cpe.bzl", "cpe")
 load("@package_metadata//licenses/rules:license.bzl", "license")
+load("@package_metadata//licenses/rules:license_conjunction.bzl", "license_conjunction")
+load("@package_metadata//licenses/rules:license_disjunction.bzl", "license_disjunction")
+load("@package_metadata//licenses/rules:license_exception.bzl", "license_exception")
+load("@package_metadata//licenses/rules:license_exception_kind.bzl", "license_exception_kind")
 load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 load("@supply_chain_tools//sbom:cyclonedx.bzl", "cyclonedx")
@@ -515,3 +519,126 @@ sbom_golden_test(
         "spdx_2_3": "json",
     }.items()
 ]
+
+# The expression of https://github.com/bazel-contrib/supply-chain/issues/298,
+# as explicit targets, each with the text of its own license file. SPDX 2.3
+# cannot represent its custom exception, so it is not reported in that format.
+#
+#   (MIT WITH LLVM-exception) AND
+#   (Apache-2.0 OR LicenseRef-acme WITH AdditionRef-acme-linking OR LicenseRef-noacme)
+license_kind(
+    name = "graph_acme_kind",
+    full_name = "ACME License",
+    identifier = "LicenseRef-acme",
+)
+
+license_kind(
+    name = "graph_noacme_kind",
+    full_name = "No-ACME License",
+    identifier = "LicenseRef-noacme",
+)
+
+license_exception_kind(
+    name = "graph_acme_linking_kind",
+    full_name = "ACME linking exception",
+    identifier = "AdditionRef-acme-linking",
+)
+
+license_exception(
+    name = "graph_llvm",
+    kind = "@package_metadata//licenses/spdx:llvm-exception",
+    text = "testdata/licenses/EXCEPTION-LLVM",
+)
+
+license_exception(
+    name = "graph_acme_linking",
+    kind = ":graph_acme_linking_kind",
+    text = "testdata/licenses/EXCEPTION-ACME-LINKING",
+)
+
+license(
+    name = "graph_mit",
+    exception = ":graph_llvm",
+    kind = "@package_metadata//licenses/spdx:MIT",
+    text = "testdata/licenses/LICENSE-MIT",
+)
+
+license(
+    name = "graph_apache",
+    kind = "@package_metadata//licenses/spdx:Apache-2.0",
+)
+
+license(
+    name = "graph_acme",
+    exception = ":graph_acme_linking",
+    kind = ":graph_acme_kind",
+    text = "testdata/licenses/LICENSE-ACME",
+)
+
+license(
+    name = "graph_noacme",
+    kind = ":graph_noacme_kind",
+    text = "testdata/licenses/LICENSE-NOACME",
+)
+
+license_disjunction(
+    name = "graph_choice",
+    licenses = [
+        ":graph_apache",
+        ":graph_acme",
+        ":graph_noacme",
+    ],
+)
+
+license_conjunction(
+    name = "graph_license",
+    licenses = [
+        ":graph_mit",
+        ":graph_choice",
+    ],
+)
+
+package_metadata(
+    name = "graph_metadata",
+    attributes = [":graph_license"],
+    purl = "pkg:generic/graph@1.0.0",
+)
+
+filegroup(
+    name = "graph",
+    applicable_licenses = [":graph_metadata"],
+)
+
+filegroup(
+    name = "graph_app",
+    srcs = [":graph"],
+    applicable_licenses = [":app_metadata"],
+)
+
+sbom(
+    name = "graph_sbom",
+    target = ":graph_app",
+)
+
+cyclonedx(
+    name = "graph_cyclonedx",
+    sbom = ":graph_sbom",
+)
+
+sbom_golden_test(
+    name = "graph_cyclonedx_golden_test",
+    golden = "testdata/graph_cyclonedx.json",
+    report = ":graph_cyclonedx",
+)
+
+spdx(
+    name = "graph_spdx",
+    format = "json-ld",
+    sbom = ":graph_sbom",
+)
+
+sbom_golden_test(
+    name = "graph_spdx_golden_test",
+    golden = "testdata/graph_spdx.json",
+    report = ":graph_spdx",
+)

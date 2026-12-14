@@ -177,4 +177,8 @@ Where a package has a `defs.bzl` (e.g., `@package_metadata//:defs.bzl`), it re-e
 #### Rules
 
   - [@package_metadata//licenses/rules:license.bzl](./licenses/rules/license.md)
+  - [@package_metadata//licenses/rules:license_conjunction.bzl](./licenses/rules/license_conjunction.md)
+  - [@package_metadata//licenses/rules:license_disjunction.bzl](./licenses/rules/license_disjunction.md)
+  - [@package_metadata//licenses/rules:license_exception.bzl](./licenses/rules/license_exception.md)
+  - [@package_metadata//licenses/rules:license_exception_kind.bzl](./licenses/rules/license_exception_kind.md)
   - [@package_metadata//licenses/rules:license_kind.bzl](./licenses/rules/license_kind.md)

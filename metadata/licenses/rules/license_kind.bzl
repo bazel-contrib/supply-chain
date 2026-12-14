@@ -17,7 +17,7 @@ def _check_identifier(identifier):
         return
     idstring = identifier
     if identifier.startswith("AdditionRef-"):
-        fail("invalid license identifier '{}': custom exceptions must be declared with `license_exception`".format(identifier))
+        fail("invalid license identifier '{}': custom exceptions must be declared with `license_exception_kind`".format(identifier))
     if identifier.startswith("LicenseRef-"):
         idstring = identifier[len("LicenseRef-"):]
     invalid = sorted({c: True for c in idstring.elems() if c not in _IDSTRING_CHARS})
@@ -76,7 +76,7 @@ def license_kind(
     a commercial license).
 
     [SPDX license exceptions](https://spdx.org/licenses/exceptions-index.html)
-    are declared with the separate `license_exception` rule.
+    are declared with the separate `license_exception_kind` rule.
 
     Usage:
 
@@ -100,7 +100,7 @@ def license_kind(
         the license, but may also be a custom value (e.g., in case of a
         commercial license). A custom value may be written
         `LicenseRef-<idstring>`; custom exceptions use `AdditionRef-<idstring>`
-        and are declared with `license_exception`. A value that is not on the
+        and are declared with `license_exception_kind`. A value that is not on the
         SPDX list may only contain letters, digits, `.` and `-` (the SPDX
         `idstring` characters), after the optional prefix; any other character
         fails the build.

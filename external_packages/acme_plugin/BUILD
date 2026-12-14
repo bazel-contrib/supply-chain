@@ -1,7 +1,7 @@
 # A package under a choice between a standard license with a standard exception, and a custom license with a custom exception.
 
 load("@package_metadata//licenses/rules:license.bzl", "license")
-load("@package_metadata//licenses/rules:license_exception.bzl", "license_exception")
+load("@package_metadata//licenses/rules:license_exception_kind.bzl", "license_exception_kind")
 load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
 load("@package_metadata//purl:purl.bzl", "purl")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
@@ -35,8 +35,8 @@ license(
 )
 
 # A custom license exception. Custom exceptions use the `AdditionRef-` prefix
-# and must be declared with `license_exception`.
-license_exception(
+# and must be declared with `license_exception_kind`.
+license_exception_kind(
     name = "acme_linking_exception",
     full_name = "ACME Linking Exception",
     identifier = "AdditionRef-acme-linking",

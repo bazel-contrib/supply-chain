@@ -2,13 +2,14 @@
 
 visibility("public")
 
-def _init(*, operator = None, operands = [], kind = None, or_later = False, exception = None):
+def _init(*, operator = None, operands = [], kind = None, or_later = False, exception = None, text = None):
     return {
         "operator": operator,
         "operands": operands,
         "kind": kind,
         "or_later": or_later,
         "exception": exception,
+        "text": text,
     }
 
 LicenseExpressionInfo, _create = provider(
@@ -39,7 +40,12 @@ as written, not a resolved `-or-later` identifier.
 """.strip(),
         "exception": """
 For `WITH` nodes, the `LicenseExceptionInfo` of the license exception (e.g.,
-`Classpath-exception-2.0`); otherwise `None`.
+`Classpath-exception-2.0`); otherwise `None`. Its `text` is the license file of
+the exception, if it has one.
+""".strip(),
+        "text": """
+For a leaf node, the [File](https://bazel.build/rules/lib/builtins/File) with
+the text of its license, or `None` if it has no license file of its own.
 """.strip(),
     },
     init = _init,

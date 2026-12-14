@@ -1,0 +1,86 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "pkg:generic/graph@1.0.0",
+      "licenses": [
+        {
+          "expression": "MIT WITH LLVM-exception AND (Apache-2.0 OR LicenseRef-acme WITH AdditionRef-acme-linking OR LicenseRef-noacme)",
+          "expressionDetails": [
+            {
+              "licenseIdentifier": "MIT",
+              "text": {
+                "content": "MIT License\n\nCopyright (c) Example\n",
+                "contentType": "text/plain"
+              }
+            },
+            {
+              "licenseIdentifier": "LLVM-exception",
+              "text": {
+                "content": "LLVM exception text\n",
+                "contentType": "text/plain"
+              }
+            },
+            {
+              "licenseIdentifier": "LicenseRef-acme",
+              "text": {
+                "content": "ACME license text\n",
+                "contentType": "text/plain"
+              }
+            },
+            {
+              "licenseIdentifier": "AdditionRef-acme-linking",
+              "text": {
+                "content": "ACME linking exception text\n",
+                "contentType": "text/plain"
+              }
+            },
+            {
+              "licenseIdentifier": "LicenseRef-noacme",
+              "text": {
+                "content": "No-ACME license text\n",
+                "contentType": "text/plain"
+              }
+            }
+          ]
+        }
+      ],
+      "name": "graph",
+      "purl": "pkg:generic/graph@1.0.0",
+      "type": "library",
+      "version": "1.0.0"
+    }
+  ],
+  "dependencies": [
+    {
+      "dependsOn": [
+        "pkg:generic/graph@1.0.0"
+      ],
+      "ref": "pkg:generic/app@1.0.0"
+    },
+    {
+      "ref": "pkg:generic/graph@1.0.0"
+    }
+  ],
+  "metadata": {
+    "component": {
+      "bom-ref": "pkg:generic/app@1.0.0",
+      "name": "app",
+      "purl": "pkg:generic/app@1.0.0",
+      "type": "library",
+      "version": "1.0.0"
+    },
+    "timestamp": "1970-01-01T00:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "name": "Bazel Supply Chain Tools CycloneDX generator",
+          "type": "application"
+        }
+      ]
+    }
+  },
+  "specVersion": "1.7",
+  "version": 1
+}

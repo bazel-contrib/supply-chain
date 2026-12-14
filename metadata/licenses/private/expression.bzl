@@ -36,7 +36,7 @@ whitespace and/or parentheses around them. In addition, this parser:
   Resolving references to licenses defined in other documents is still to be
   done (https://github.com/bazel-contrib/supply-chain/issues/42);
 * requires every `license-ref` to be declared as a `license_kind` and every
-  `addition-ref` as a `license_exception`, both passed in `kinds`.
+  `addition-ref` as a `license_exception_kind`, both passed in `kinds`.
 """
 
 visibility("public")

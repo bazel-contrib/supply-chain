@@ -1,0 +1,13 @@
+diff --git a/cc/private/rules_impl/cc_library.bzl b/cc/private/rules_impl/cc_library.bzl
+--- a/cc/private/rules_impl/cc_library.bzl
++++ b/cc/private/rules_impl/cc_library.bzl
+@@ -428,6 +428,9 @@
+             default = Label("//cc/private/rules_impl/wrappers:cc_library_impl_wrapper"),
+             cfg = "exec",
+         ),
++        "_supply_chain_toolchain_involvement": attr.label_keyed_string_dict(default = {
++            Label("@bazel_tools//tools/cpp:toolchain_type"): "embedded",
++        }),
+     } | semantics.get_implementation_deps_allowed_attr() | semantics.get_nocopts_attr(),  # buildifier: disable=attr-licenses
+     toolchains = use_cc_toolchain() + semantics.get_runtimes_toolchain(),
+     fragments = ["cpp"] + semantics.additional_fragments(),
