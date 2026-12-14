@@ -78,7 +78,7 @@ Provides information to identify a license.
 <pre>
 load("@package_metadata//licenses:defs.bzl", "license")
 
-license(*, <a href="#license-name">name</a>, <a href="#license-kind">kind</a>, <a href="#license-expression">expression</a>, <a href="#license-kinds">kinds</a>, <a href="#license-text">text</a>, <a href="#license-tags">tags</a>, <a href="#license-visibility">visibility</a>)
+license(*, <a href="#license-name">name</a>, <a href="#license-kind">kind</a>, <a href="#license-expression">expression</a>, <a href="#license-kinds">kinds</a>, <a href="#license-texts">texts</a>, <a href="#license-text">text</a>, <a href="#license-tags">tags</a>, <a href="#license-visibility">visibility</a>)
 </pre>
 
 Rule for declaring the license of a package or target.
@@ -229,8 +229,8 @@ node     = leaf / with / compound
 leaf     = { "kind": kind [, "or_later": true] }
 with     = { "operator": "WITH", "operands": [ leaf ], "exception": exception }
 compound = { "operator": "AND" / "OR", "operands": 2*node }
-kind     = { "identifier": string, "name": string [, "custom": true] }
-exception = { "identifier": string, "name": string [, "custom": true] }
+kind     = { "identifier": string, "name": string [, "custom": true] [, "text": string] }
+exception = { "identifier": string, "name": string [, "custom": true] [, "text": string] }
 ```
 
 `WITH` binds tighter than `AND`, which binds tighter than `OR`. Nested
@@ -244,6 +244,7 @@ operands, and operands are not de-duplicated.
 | `*.kind.name` | The `full_name` of a `license_kind`. |
 | `*.exception.identifier` | The `identifier` of a `license_exception`, in its canonical spelling for SPDX identifiers. |
 | `*.exception.name` | The `full_name` of a `license_exception`. |
+| `*.kind.text`, `*.exception.text` | The path of the license file of this identifier, relative to the execution root, from `texts`. Absent if the identifier has no entry in `texts`, in which case tools fall back to the top-level `text`. |
 | `*.kind.custom` | `true` if the identifier is not on the SPDX license list. Absent otherwise. |
 | `*.or_later` | `true` on a leaf that was followed by `+` in the `expression` (e.g., `GPL-3.0+`), meaning that the license or any later version applies. Absent otherwise. |
 | `kind` | Deprecated, for tools that predate `expression`. The `{"identifier", "name"}` kind when the license is a single license without `+`, otherwise `null`. Tools should read `expression` instead. |
@@ -260,6 +261,7 @@ operands, and operands are not de-duplicated.
 | <a id="license-kind"></a>kind |  The kind of license this license is classified as. Exactly one of `kind` and `expression` is required.<br><br>This is typically a `license_kind` target. Targets for all SPDX licenses are predeclared in `@package_metadata//licenses/spdx`.   |  `None` |
 | <a id="license-expression"></a>expression |  An [SPDX license expression](https://spdx.github.io/spdx-spec/v3.0.1/annexes/spdx-license-expressions/) (e.g., `MIT OR (Apache-2.0 AND BSD-3-Clause)`, `GPL-2.0-only WITH Classpath-exception-2.0`). Parsed at analysis time; malformed expressions fail the build. Standard SPDX identifiers are matched case-insensitively and reported with their canonical spelling, while the operators `AND`, `OR` and `WITH` are all upper case or all lower case. A trailing `+` (e.g., `GPL-3.0+`) is kept as a flag on the license, not resolved to another identifier.   |  `None` |
 | <a id="license-kinds"></a>kinds |  Additional `license_kind` and `license_exception` targets referenced by `expression`. Custom licenses (`LicenseRef-...`) require a `license_kind`; custom exceptions (`AdditionRef-...`) require a `license_exception`. SPDX identifiers are resolved automatically from `@package_metadata//licenses/spdx`.   |  `None` |
+| <a id="license-texts"></a>texts |  <p align="center"> - </p>   |  `None` |
 | <a id="license-text"></a>text |  The [File](https://bazel.build/rules/lib/builtins/File) with the text of the license.<br><br>This is typically the `LICENSE` or `COPYING` file of the package. It is propagated to consumers so that it can be shipped alongside built artifacts.   |  `None` |
 | <a id="license-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
 | <a id="license-visibility"></a>visibility |  The visibility of this target.   |  `None` |
