@@ -48,7 +48,9 @@ dpkg-deb -c <package>_<version>.deb             # list the files
 ```
 
 The source copy is at
-`https://sources.debian.org/data/main/<first letter>/<source>/<version>/debian/copyright`.
+`https://sources.debian.org/data/main/<prefix>/<source>/<version>/debian/copyright`, where
+the prefix is the first letter of the source name, or `lib` and the next letter for a
+`lib*` source (`libn/libnet-dpap-client-perl`).
 One source package builds several binary packages, so read the `debian/copyright` of the
 source and check which files each binary package contains.
 
@@ -79,20 +81,25 @@ load("@package_metadata//licenses/rules:license_disjunction.bzl", "license_disju
 license_disjunction(
     name = "license",  # Artistic or GPL-1+
     licenses = [":artistic", ":gpl_1_or_later"],
+    text = "usr/share/doc/libnet-dpap-client-perl/copyright",
 )
 
 license(
     name = "artistic",
     kind = "@package_metadata//licenses/spdx:Artistic-1.0-Perl",
-    text = "usr/share/doc/libnet-dpap-client-perl/copyright",
 )
 
 license(
     name = "gpl_1_or_later",
     kind = "@package_metadata//licenses/spdx:GPL-1.0-or-later",
-    text = "usr/share/doc/libnet-dpap-client-perl/copyright",
 )
 ```
+
+The `copyright` file holds every license of the package, so it is the `text` of the
+`license_disjunction`, the fallback of the licenses without a file of their own. Putting
+it on each license would attach the whole file to each identifier. To attach only a
+license's paragraph, extract it to a file of its own and use that as the `text` of the
+license.
 
 `Artistic` has no version, so compare the text in the file with the SPDX Artistic
 licenses to pick the identifier.
@@ -113,7 +120,6 @@ license(
 license_exception(
     name = "autoconf_exception",
     kind = "@package_metadata//licenses/spdx:autoconf-exception-generic-3.0",
-    text = "usr/share/doc/drumgizmo/copyright",
 )
 ```
 

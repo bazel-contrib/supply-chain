@@ -108,6 +108,7 @@ def _license_impl(ctx):
     else:
         kind = _find(ctx.attr.identifier, ctx.attr.kinds, False)
     text = ctx.file.text
+    fallback = ctx.file.fallback_text
     leaf = LicenseExpressionInfo(kind = kind, or_later = ctx.attr.or_later, text = text)
 
     def leaf_json(with_text):
@@ -116,9 +117,11 @@ def _license_impl(ctx):
             result["or_later"] = True
         return result
 
+    # The text of a root license is the one of the attribute, unless the
+    # attribute has a text of its own: then the license keeps its text.
     json_ = leaf_json(True)
-    root_json = leaf_json(False)
-    files = [text] if text else []
+    root_json = leaf_json(bool(fallback))
+    files = [f for f in [text, fallback] if f]
     info = leaf
     if ctx.attr.exception:
         exception = ctx.attr.exception[LicenseExceptionInfo]
@@ -130,7 +133,7 @@ def _license_impl(ctx):
             files.append(exception.text)
 
     node = LicenseNodeInfo(json = json_, root_json = root_json, files = depset(files))
-    return _providers(ctx, info, node, text)
+    return _providers(ctx, info, node, fallback or text)
 
 license_rule = rule(
     implementation = _license_impl,
@@ -142,19 +145,61 @@ license_rule = rule(
         "kinds": attr.label_list(providers = [[LicenseKindInfo], [LicenseExceptionInfo]]),
         "or_later": attr.bool(),
         "text": attr.label(allow_single_file = True),
+        "fallback_text": attr.label(allow_single_file = True),
     },
     provides = [LicenseExpressionInfo, LicenseNodeInfo],
 )
+
+def _with_fallback(root, path):
+    """Returns a copy of a node's JSON where every identifier without a text gets `path`."""
+
+    # Starlark forbids recursion: the nodes are listed parents first, then
+    # rebuilt children first.
+    order = []
+    stack = [(root, "r")]
+    for _ in range(100000):
+        if not stack:
+            break
+        node, key = stack.pop()
+        order.append((node, key))
+        for i, operand in enumerate(node.get("operands", [])):
+            stack.append((operand, "{}.{}".format(key, i)))
+
+    def with_text(identifier):
+        if "text" in identifier:
+            return identifier
+        return dict(identifier, text = path)
+
+    rebuilt = {}
+    for node, key in reversed(order):
+        copy = dict(node)
+        if "operands" in node:
+            copy["operands"] = [rebuilt["{}.{}".format(key, i)] for i in range(len(node["operands"]))]
+        if "kind" in node:
+            copy["kind"] = with_text(node["kind"])
+        if "exception" in node:
+            copy["exception"] = with_text(node["exception"])
+        rebuilt[key] = copy
+    return rebuilt["r"]
 
 def _license_group_impl(ctx):
     nodes = [l[LicenseNodeInfo] for l in ctx.attr.licenses]
     if len(nodes) < 2:
         fail("a license {} needs at least two `licenses`".format("conjunction" if ctx.attr.operator == "AND" else "disjunction"))
     json_ = {"operator": ctx.attr.operator, "operands": [n.json for n in nodes]}
+    root_json = json_
+    files = [n.files for n in nodes]
+    text = ctx.file.text
+    if text:
+        # As the root of an attribute, the group has its text in the attribute.
+        # Used by another group, the text covers the identifiers without a file
+        # of their own, which is all that remains of the group.
+        json_ = _with_fallback(json_, text.path)
+        files.append(depset([text]))
     node = LicenseNodeInfo(
         json = json_,
-        root_json = json_,
-        files = depset(transitive = [n.files for n in nodes]),
+        root_json = root_json,
+        files = depset(transitive = files),
     )
     info = LicenseExpressionInfo(
         operator = ctx.attr.operator,

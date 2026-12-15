@@ -49,8 +49,10 @@ conan inspect <directory with conanfile.py> --format=json | jq .license      # [
 # The license of a package and of its dependencies:
 conan graph info --requires=zlib/1.3.1 --format=json | jq '.graph.nodes[] | {ref, license}'
 
-# The license files of a downloaded package:
-conan download zlib/1.3.1
+# The license files of a downloaded package. Pick a package ID of the reference:
+conan list "zlib/1.3.1:*" -r conancenter --format=json \
+  | jq -r '.conancenter["zlib/1.3.1"].revisions | to_entries[0].value.packages | keys[0]'
+conan download zlib/1.3.1:<package_id> -r conancenter
 ls "$(conan cache path zlib/1.3.1:<package_id>)/licenses"                    # LICENSE
 ```
 

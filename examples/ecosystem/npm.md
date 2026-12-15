@@ -13,9 +13,10 @@ The `license` field of `package.json`. The npm documentation describes these for
 
 npm always includes `LICENSE` and `LICENCE` files (any case and extension) in the
 published package. As in Cargo, nothing says which file belongs to which identifier
-of an expression. There is no `LicenseRef-` syntax in the field, so a custom license
-appears as `SEE LICENSE IN`, and you choose the `LicenseRef-` identifier when you
-declare the `license_kind`.
+of an expression. A custom license appears either as `SEE LICENSE IN` or as a `LicenseRef-`
+identifier in the expression (see `@livekit/local-inference` below). With
+`SEE LICENSE IN`, you choose the `LicenseRef-` identifier when you declare the
+`license_kind`.
 
 ## Inspecting a package
 
@@ -37,7 +38,8 @@ and have their own licenses.
 
 The tarball has one license file, `LICENSE.markdown`. It begins "JSZip is dual
 licensed. At your choice you may use it under the MIT license *or* the GPLv3
-license." and contains both texts. Both `license` targets point at it:
+license." and contains both texts, so it is the `text` of the `license_disjunction`, the
+fallback of the identifiers without a file of their own:
 
 ```starlark
 load("@package_metadata//licenses/rules:license.bzl", "license")
@@ -46,18 +48,17 @@ load("@package_metadata//licenses/rules:license_disjunction.bzl", "license_disju
 license_disjunction(
     name = "license",  # (MIT OR GPL-3.0-or-later)
     licenses = [":license_mit", ":license_gpl_3_0_or_later"],
+    text = "LICENSE.markdown",
 )
 
 license(
     name = "license_mit",
     kind = "@package_metadata//licenses/spdx:MIT",
-    text = "LICENSE.markdown",
 )
 
 license(
     name = "license_gpl_3_0_or_later",
     kind = "@package_metadata//licenses/spdx:GPL-3.0-or-later",
-    text = "LICENSE.markdown",
 )
 ```
 

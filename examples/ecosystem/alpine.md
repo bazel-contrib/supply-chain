@@ -69,6 +69,10 @@ license(
 ### `( Apache-2.0 OR MIT ) AND CC0-1.0`: `ada`
 
 ```starlark
+load("@package_metadata//licenses/rules:license.bzl", "license")
+load("@package_metadata//licenses/rules:license_conjunction.bzl", "license_conjunction")
+load("@package_metadata//licenses/rules:license_disjunction.bzl", "license_disjunction")
+
 license_conjunction(
     name = "license",
     licenses = [":apache_or_mit", ":cc0"],
@@ -92,6 +96,9 @@ leave them to the SPDX list.
 Alpine already writes `LicenseRef-DMIT`:
 
 ```starlark
+load("@package_metadata//licenses/rules:license.bzl", "license")
+load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
+
 license_kind(
     name = "dmit_kind",
     full_name = "DocBook XSL license (DMIT)",

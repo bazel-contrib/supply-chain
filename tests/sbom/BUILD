@@ -252,6 +252,82 @@ sbom_golden_test(
     report = ":app_spdx23_document_namespace",
 )
 
+# License files. A single license reports the text of its file; in an
+# expression, an identifier without a file of its own gets the one of the
+# attribute, when another identifier has a file of its own.
+license(
+    name = "single_text_license",
+    kind = "@package_metadata//licenses/spdx:MIT",
+    text = "testdata/LICENSE-PACKAGE",
+)
+
+package_metadata(
+    name = "single_text_metadata",
+    attributes = [":single_text_license"],
+    purl = "pkg:generic/single_text@1.0.0",
+)
+
+license(
+    name = "fallback_text_license",
+    expression = "MIT OR LicenseRef-acme",
+    kinds = [":acme_kind"],
+    text = "testdata/LICENSE-PACKAGE",
+    texts = {"LicenseRef-acme": "testdata/LICENSE-ACME"},
+)
+
+package_metadata(
+    name = "fallback_text_metadata",
+    attributes = [":fallback_text_license"],
+    purl = "pkg:generic/fallback_text@1.0.0",
+)
+
+filegroup(
+    name = "single_text",
+    applicable_licenses = [":single_text_metadata"],
+)
+
+filegroup(
+    name = "fallback_text",
+    applicable_licenses = [":fallback_text_metadata"],
+)
+
+filegroup(
+    name = "texts_app",
+    srcs = [
+        ":fallback_text",
+        ":single_text",
+    ],
+    applicable_licenses = [":app_metadata"],
+)
+
+sbom(
+    name = "texts_app_sbom",
+    target = ":texts_app",
+)
+
+cyclonedx(
+    name = "texts_app_cyclonedx",
+    sbom = ":texts_app_sbom",
+)
+
+spdx(
+    name = "texts_app_spdx",
+    format = "json-ld",
+    sbom = ":texts_app_sbom",
+)
+
+sbom_golden_test(
+    name = "texts_app_cyclonedx_golden_test",
+    golden = "testdata/texts_app_cyclonedx.json",
+    report = ":texts_app_cyclonedx",
+)
+
+sbom_golden_test(
+    name = "texts_app_spdx_golden_test",
+    golden = "testdata/texts_app_spdx.json",
+    report = ":texts_app_spdx",
+)
+
 strict_validations_test_suite(
     name = "strict_validations_tests",
     cyclonedx = ":app_cyclonedx",

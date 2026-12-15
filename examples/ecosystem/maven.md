@@ -76,27 +76,30 @@ load("@package_metadata//licenses/rules:license_exception.bzl", "license_excepti
 license_disjunction(
     name = "license",  # EPL-2.0 OR (GPL-2.0-only WITH Classpath-exception-2.0)
     licenses = [":epl", ":gpl_classpath"],
+    text = "META-INF/LICENSE.md",
 )
 
 license(
     name = "epl",
     kind = "@package_metadata//licenses/spdx:EPL-2.0",
-    text = "META-INF/LICENSE.md",
 )
 
 license(
     name = "gpl_classpath",
     exception = ":classpath_exception",
     kind = "@package_metadata//licenses/spdx:GPL-2.0-only",
-    text = "META-INF/LICENSE.md",
 )
 
 license_exception(
     name = "classpath_exception",
     kind = "@package_metadata//licenses/spdx:classpath-exception-2.0",
-    text = "META-INF/LICENSE.md",
 )
 ```
+
+`LICENSE.md` has the EPL, GPL and Classpath exception sections in one file, so it is the
+`text` of the `license_disjunction`, the fallback of the identifiers without a file of
+their own. To attach each section to its identifier, split the file and set `text` on
+each target.
 
 ### The relationship only in the comments: `com.sun.mail:all` 1.6.2
 

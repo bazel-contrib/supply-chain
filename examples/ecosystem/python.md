@@ -56,8 +56,9 @@ them.
 
 ## Mapping to targets
 
-Use `http_archive` with the wheel (`type = "zip"`) and a `build_file` pointing at the
-`dist-info/licenses/` directory. `purl`: `pkg:pypi/packaging@26.4`.
+Use `http_archive` with the wheel (`type = "zip"`) and a `build_file`, a BUILD file of
+your own that declares the targets below. It is placed at the root of the extracted
+wheel, so the `text` paths are relative to that root. `purl`: `pkg:pypi/packaging@26.4`.
 
 ### `Apache-2.0 OR BSD-2-Clause`: `packaging` 26.4
 
@@ -84,8 +85,9 @@ license(
 )
 ```
 
-`LICENSE` is neither license, so it goes on the `license_disjunction`, whose `text`
-covers what the licenses have no file of their own for.
+`LICENSE` is neither license, so it goes on the `license_disjunction`, whose `text` is
+the fallback for identifiers that have no file of their own. Both licenses have one
+here.
 
 ### A custom identifier: `repoze-lru` 0.8
 

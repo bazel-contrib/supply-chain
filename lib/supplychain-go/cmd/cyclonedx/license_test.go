@@ -80,3 +80,80 @@ func TestLicensesOf_MissingTextFileFails(t *testing.T) {
 		t.Fatal("expected an error for a missing license file")
 	}
 }
+
+func TestLicensesOf_SingleLicenseText(t *testing.T) {
+	own := writeText(t, "LICENSE-OWN", "own text")
+	attributeText := writeText(t, "LICENSE", "attribute text")
+	for name, tc := range map[string]struct {
+		kind, attribute, want string
+	}{
+		"text of the kind":      {kind: own, want: "own text"},
+		"text of the attribute": {attribute: attributeText, want: "attribute text"},
+		"the kind wins":         {kind: own, attribute: attributeText, want: "own text"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := leaf("MIT", tc.kind)
+			licenses, err := licensesOf(&supplychain.LicenseAttribute{Expression: &e, Text: tc.attribute})
+			if err != nil {
+				t.Fatal(err)
+			}
+			license := (*licenses)[0].License
+			if license == nil || license.ID != "MIT" || license.Text == nil || license.Text.Content != tc.want {
+				t.Fatalf("License = %#v, want MIT with the text %q", license, tc.want)
+			}
+		})
+	}
+}
+
+func TestLicensesOf_SingleLicenseWithoutTextKeepsItsEncoding(t *testing.T) {
+	e := leaf("MIT", "")
+	licenses, err := licensesOf(&supplychain.LicenseAttribute{Expression: &e})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if license := (*licenses)[0].License; license == nil || license.ID != "MIT" || license.Text != nil {
+		t.Fatalf("License = %#v, want only the identifier", license)
+	}
+}
+
+func TestLicensesOf_AttributeTextCoversIdentifiersWithoutOne(t *testing.T) {
+	mit := writeText(t, "LICENSE-MIT", "MIT text")
+	attributeText := writeText(t, "LICENSE", "attribute text")
+	// MIT has a file of its own, Apache-2.0 has none: it gets the one of the attribute.
+	attribute := &supplychain.LicenseAttribute{
+		Expression: &supplychain.LicenseExpression{
+			Operator: supplychain.LicenseOr,
+			Operands: []supplychain.LicenseExpression{leaf("MIT", mit), leaf("Apache-2.0", "")},
+		},
+		Text: attributeText,
+	}
+	licenses, err := licensesOf(attribute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	details := (*licenses)[0].ExpressionDetails
+	if details == nil || len(*details) != 2 {
+		t.Fatalf("ExpressionDetails = %#v, want MIT and Apache-2.0", details)
+	}
+	if got := (*details)[1]; got.LicenseIdentifier != "Apache-2.0" || got.Text.Content != "attribute text" {
+		t.Errorf("second detail = %#v", got)
+	}
+}
+
+func TestLicensesOf_LoneAttributeTextAddsNoDetails(t *testing.T) {
+	attributeText := writeText(t, "LICENSE", "attribute text")
+	attribute := &supplychain.LicenseAttribute{
+		Expression: &supplychain.LicenseExpression{
+			Operator: supplychain.LicenseOr,
+			Operands: []supplychain.LicenseExpression{leaf("MIT", ""), leaf("Apache-2.0", "")},
+		},
+		Text: attributeText,
+	}
+	licenses, err := licensesOf(attribute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if details := (*licenses)[0].ExpressionDetails; details != nil {
+		t.Fatalf("ExpressionDetails = %#v, want nil", *details)
+	}
+}

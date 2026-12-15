@@ -90,7 +90,11 @@
       "licenses": [
         {
           "license": {
-            "name": "ACME Commercial License"
+            "name": "ACME Commercial License",
+            "text": {
+              "content": "Placeholder license text for the fictional `acme_sdk` test package.\n",
+              "contentType": "text/plain"
+            }
           }
         }
       ],

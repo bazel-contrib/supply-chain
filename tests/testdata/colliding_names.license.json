@@ -1,0 +1,30 @@
+{
+  "expression": {
+    "operands": [
+      {
+        "kind": {
+          "custom": true,
+          "identifier": "LicenseRef-dup",
+          "name": "Duplicate"
+        }
+      },
+      {
+        "kind": {
+          "custom": true,
+          "identifier": "LicenseRef-dup",
+          "name": "Duplicate"
+        }
+      },
+      {
+        "kind": {
+          "custom": true,
+          "identifier": "LicenseRef-dup.2",
+          "name": "Duplicate 2"
+        }
+      }
+    ],
+    "operator": "OR"
+  },
+  "kind": null,
+  "label": "@@//:colliding_names_license"
+}

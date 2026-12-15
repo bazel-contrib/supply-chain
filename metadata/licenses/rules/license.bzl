@@ -10,6 +10,21 @@ KIND = _KIND
 
 _SPDX_PACKAGE = "//licenses/spdx"
 
+def _allocate(used, counts, base, numbered):
+    """Returns the first unused name of `base`, `base.2`, ... and reserves it.
+
+    With `numbered`, the names are `base.1`, `base.2`, ... instead.
+    """
+    n = counts.get(base, 0)
+    for _ in range(100000):
+        n += 1
+        candidate = base if n == 1 and not numbered else "{}.{}".format(base, n)
+        if candidate not in used:
+            counts[base] = n
+            used[candidate] = True
+            return candidate
+    fail("no free target name for '{}'".format(base))
+
 def license(
         # Disallow unnamed attributes.
         *,
@@ -228,7 +243,7 @@ def license(
     | `*.kind.name` | The `full_name` of a `license_kind`. |
     | `*.exception.identifier` | The `identifier` of a `license_exception_kind`, in its canonical spelling for SPDX identifiers. |
     | `*.exception.name` | The `full_name` of a `license_exception_kind`. |
-    | `*.kind.text`, `*.exception.text` | The path of the license file of this identifier, relative to the execution root, the `text` of its `license` or `license_exception`, or its entry in `texts`. Absent if the identifier has none, in which case tools fall back to the top-level `text`. A `license` that is the root of the attribute has its text in the top-level `text` instead. |
+    | `*.kind.text`, `*.exception.text` | The path of the license file of this identifier, relative to the execution root, the `text` of its `license` or `license_exception`, or its entry in `texts`. Absent if the identifier has none, in which case tools fall back to the top-level `text`: SPDX reports it for each such identifier, CycloneDX only when another identifier has a text of its own. A `license` that is the root of the attribute has its text in the top-level `text` instead, unless the declaration has both a `text` and a `texts` entry for it: then the entry stays on the license. A `text` on a `license_conjunction` or `license_disjunction` used by another group is the text of its identifiers that have none. |
     | `*.kind.custom` | `true` if the identifier is not on the SPDX license list. Absent otherwise. |
     | `*.or_later` | `true` on a leaf that was followed by `+` in the `expression` (e.g., `GPL-3.0+`), meaning that the license or any later version applies. Absent otherwise. |
     | `kind` | Deprecated, for tools that predate `expression`. The `{"identifier", "name"}` kind when the license is a single license without `+`, otherwise `null`. Tools should read `expression` instead. |
@@ -305,7 +320,11 @@ def license(
         matches = [i for i in ids if i.lower() == canonical_id(key, SPDX_IDS).lower()]
         if not matches:
             fail("`texts` has an entry for '{}', which is not in the expression '{}'; it has {}".format(key, expression, ", ".join(ids)))
-        id_texts[matches[0]] = label
+
+        # A custom identifier can appear in several spellings, all of them the
+        # same license.
+        for match in matches:
+            id_texts[match] = label
 
     # The nodes of the expression, in order of appearance. Starlark forbids
     # recursion, so this is an explicit traversal.
@@ -319,24 +338,25 @@ def license(
         for i, operand in enumerate(node.get("operands", [])):
             stack.append((operand, "{}.{}".format(key, i)))
 
-    # Name the targets after what they hold.
+    # Name the targets after what they hold. A generated name never repeats
+    # another one, whatever the identifiers look like: `LicenseRef-x.2` is a
+    # valid identifier and also the name of the second `LicenseRef-x`.
     names = {}
+    used = {name: True}
     counts = {}
     for node, key in order:
         if key == "r":
             names[key] = name
             continue
         if "operands" in node:
-            base = "{}.{}".format(name, node["operator"].lower())
-            counts[base] = counts.get(base, 0) + 1
-            names[key] = "{}.{}".format(base, counts[base])
+            names[key] = _allocate(used, counts, "{}.{}".format(name, node["operator"].lower()), True)
             continue
         leaf = node["license"] if node.get("operator") == "WITH" else node
         base = "{}.{}{}".format(name, canonical_id(leaf["id"], SPDX_IDS), "+" if leaf["or_later"] else "")
         if node.get("operator") == "WITH":
             base += ".with." + canonical_id(node["exception"], SPDX_IDS)
-        counts[base] = counts.get(base, 0) + 1
-        names[key] = base if counts[base] == 1 else "{}.{}".format(base, counts[base])
+            used["{}.{}".format(name, canonical_id(node["exception"], SPDX_IDS))] = True
+        names[key] = _allocate(used, counts, base, False)
 
     common = {"tags": tags, "visibility": visibility, "applicable_licenses": []}
     exceptions = {}
@@ -369,13 +389,17 @@ def license(
                 )
         license_id = canonical_id(leaf["id"], SPDX_IDS)
 
-        # The license file of a root license is also the one of the package.
+        # The license file of a root license is also the one of the package. When
+        # the identifier has a file of its own, `text` stays the fallback of the
+        # package, for the identifiers (an exception, for one) without a file.
+        own_text = id_texts.get(license_id)
         license_rule(
             name = names[key],
             identifier = license_id,
             kinds = all_kinds,
             or_later = leaf["or_later"],
             exception = ":" + exception_target if exception_target else None,
-            text = id_texts.get(license_id) or (text if is_root else None),
+            text = own_text or (text if is_root else None),
+            fallback_text = text if is_root and own_text else None,
             **common
         )

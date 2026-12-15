@@ -41,10 +41,13 @@ the manifest annotations; check the index and the config as well.
 
 The registry API gives the same without a tool:
 
-1. Get an anonymous pull token from the registry's token endpoint, which is in the
-   `WWW-Authenticate` header of a `401` from `/v2/`.
-2. `GET /v2/<name>/manifests/<tag>`, with `Accept` for the OCI and Docker index and
-   manifest media types. Keep the index's `annotations`.
+1. `GET /v2/<name>/manifests/<tag>` without a token. The `401` has a
+   `WWW-Authenticate` header with the token endpoint and the `scope` of the
+   repository (`repository:<name>:pull`). The `401` of `/v2/` has no scope, and its
+   token does not allow pulling.
+2. Get an anonymous pull token from that endpoint, with the `scope`, and repeat the
+   request with `Accept` for the OCI and Docker index and manifest media types. Keep
+   the index's `annotations`.
 3. For an index, pick the `linux/amd64` entry and fetch its manifest. Keep its
    `annotations`.
 4. `GET /v2/<name>/blobs/<config digest>` and read `config.Labels`.

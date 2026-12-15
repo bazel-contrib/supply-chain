@@ -2,7 +2,7 @@
 
 ## Where the license is declared
 
-`Cargo.toml` has two mutually exclusive fields in `[package]`:
+`Cargo.toml` has two fields in `[package]` that declare a license:
 
 | Field | Content |
 | :---- | :------ |
@@ -10,7 +10,8 @@
 | `license-file` | The path of a license file, for a license that is not an SPDX expression. |
 
 The Cargo reference says crates.io reads `license` as an SPDX 2.3 expression made of
-licenses from the SPDX list, and that a nonstandard license goes in `license-file`.
+licenses from the SPDX list, and that `license-file` may be given in lieu of `license` for a
+nonstandard license. A manifest can carry both, so read both when inspecting a crate.
 crates.io reports such a crate's license as `non-standard`. The old `/` separator
 (`MIT/Apache-2.0`) is deprecated.
 
@@ -73,6 +74,8 @@ license(
 The `expression` attribute generates the same graph:
 
 ```starlark
+load("@package_metadata//licenses/rules:license.bzl", "license")
+
 license(
     name = "license",
     expression = "MIT OR Apache-2.0",
@@ -170,7 +173,7 @@ license(
     name = "apache_llvm",
     exception = ":llvm_exception",
     kind = "@package_metadata//licenses/spdx:Apache-2.0",
-    text = "LICENSE-Apache-2.0_WITH_LLVM-exception",
+    text = "LICENSE-APACHE",
 )
 
 license_exception(
@@ -192,12 +195,19 @@ license(
 )
 ```
 
+The exception has no file of its own, so its target points at the combined file, which
+contains the exception text. The Apache-2.0 text of `apache_llvm` is `LICENSE-APACHE`.
+
 ### Parentheses: `unicode-ident` 1.0.27
 
 `(MIT OR Apache-2.0) AND Unicode-3.0`, with `LICENSE-MIT`, `LICENSE-APACHE` and
 `LICENSE-UNICODE` in the crate. Parentheses are nesting:
 
 ```starlark
+load("@package_metadata//licenses/rules:license.bzl", "license")
+load("@package_metadata//licenses/rules:license_conjunction.bzl", "license_conjunction")
+load("@package_metadata//licenses/rules:license_disjunction.bzl", "license_disjunction")
+
 license_conjunction(
     name = "license",
     licenses = [":mit_or_apache", ":unicode"],

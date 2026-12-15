@@ -1,0 +1,36 @@
+{
+  "expression": {
+    "operands": [
+      {
+        "operands": [
+          {
+            "kind": {
+              "custom": true,
+              "identifier": "LicenseRef-acme",
+              "name": "ACME License",
+              "text": "testdata/LICENSE-ACME"
+            }
+          },
+          {
+            "kind": {
+              "custom": true,
+              "identifier": "LicenseRef-noacme",
+              "name": "No-ACME License",
+              "text": "testdata/LICENSE-NOACME"
+            }
+          }
+        ],
+        "operator": "OR"
+      },
+      {
+        "kind": {
+          "identifier": "MIT",
+          "name": "MIT License"
+        }
+      }
+    ],
+    "operator": "AND"
+  },
+  "kind": null,
+  "label": "@@//:nested_text_parent"
+}

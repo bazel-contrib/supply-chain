@@ -367,11 +367,14 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 }
 
 // licensesOf converts the license attribute of a package to CycloneDX: a
-// license identified by its SPDX identifier, or by its name if it is custom.
+// single license is identified by its SPDX identifier, or by its name if it is
+// custom, with its text if the license has a file.
 // Anything else is an SPDX license expression, with the text of each of its
-// licenses and exceptions that has a license file of its own as the
-// `expressionDetails`, which CycloneDX 1.7 relates to the identifiers of the
-// expression.
+// licenses and exceptions as the `expressionDetails`, which CycloneDX 1.7
+// relates to the identifiers of the expression. An identifier without a file
+// of its own gets the file of the whole attribute, but only when another
+// identifier has a file of its own: a lone file of the attribute is a
+// description of the package, not of one identifier.
 func licensesOf(attribute *supplychain.LicenseAttribute) (*cdx.Licenses, error) {
 	if attribute == nil {
 		return nil, nil
@@ -380,7 +383,7 @@ func licensesOf(attribute *supplychain.LicenseAttribute) (*cdx.Licenses, error) 
 	root := attribute.Root()
 	if !root.IsSingle() || root.OrLater {
 		choice := cdx.LicenseChoice{Expression: root.String()}
-		details, err := expressionDetailsOf(root)
+		details, err := expressionDetailsOf(root, attribute.Text)
 		if err != nil {
 			return nil, err
 		}
@@ -397,21 +400,45 @@ func licensesOf(attribute *supplychain.LicenseAttribute) (*cdx.Licenses, error) 
 			license.Name = kind.Identifier
 		}
 	}
+	path := kind.Text
+	if path == "" {
+		path = attribute.Text
+	}
+	if path != "" {
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		license.Text = &cdx.AttachedText{ContentType: "text/plain", Content: string(content)}
+	}
 	return &cdx.Licenses{{License: &license}}, nil
 }
 
 // expressionDetailsOf returns the text of every license and exception of the
-// expression that has a license file of its own, keyed by the identifier it
-// has in the rendered expression.
-func expressionDetailsOf(root supplychain.LicenseExpression) ([]cdx.LicenseExpressionDetail, error) {
+// expression, keyed by the identifier it has in the rendered expression. The
+// text is the license file of the identifier or, if it has none and another
+// identifier has one, `fallback`, the license file of the attribute.
+func expressionDetailsOf(root supplychain.LicenseExpression, fallback string) ([]cdx.LicenseExpressionDetail, error) {
+	hasOwnText := false
+	for _, kind := range root.Kinds() {
+		hasOwnText = hasOwnText || kind.HasOwnText()
+	}
+	if !hasOwnText {
+		fallback = ""
+	}
+
 	var details []cdx.LicenseExpressionDetail
 	seen := map[string]bool{}
 	add := func(id string, kind supplychain.LicenseKind) error {
-		if !kind.HasOwnText() || seen[id] {
+		path := kind.Text
+		if path == "" {
+			path = fallback
+		}
+		if path == "" || seen[id] {
 			return nil
 		}
 		seen[id] = true
-		content, err := os.ReadFile(kind.Text)
+		content, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}

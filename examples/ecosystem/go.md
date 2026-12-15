@@ -31,12 +31,16 @@ go mod download -json github.com/joho/godotenv@v1.5.1     # Info, GoMod, Zip, Di
 ls "$(go mod download -json github.com/joho/godotenv@v1.5.1 | jq -r .Dir)"
 ```
 
-Or fetch from a module proxy (`GOPROXY`), which serves three files per version:
+Or fetch from a module proxy, which serves three files per version. `go env GOPROXY` is a
+list (`https://proxy.golang.org,direct` by default), so use one proxy URL of it. The
+proxy protocol writes each uppercase letter of the module path as `!` and the lowercase
+letter, so `github.com/BurntSushi/toml` is `github.com/!burnt!sushi/toml`:
 
 ```sh
-curl -sS $GOPROXY/github.com/joho/godotenv/@v/v1.5.1.info      # version, time, VCS origin
-curl -sS $GOPROXY/github.com/joho/godotenv/@v/v1.5.1.mod       # go.mod
-curl -sSo m.zip $GOPROXY/github.com/joho/godotenv/@v/v1.5.1.zip
+PROXY=https://proxy.golang.org
+curl -sS $PROXY/github.com/joho/godotenv/@v/v1.5.1.info      # version, time, VCS origin
+curl -sS $PROXY/github.com/joho/godotenv/@v/v1.5.1.mod       # go.mod
+curl -sSo m.zip $PROXY/github.com/joho/godotenv/@v/v1.5.1.zip
 unzip -Z1 m.zip | grep -i -E '(^|/)(licen[cs]e|copying|notice)[^/]*$'
 ```
 

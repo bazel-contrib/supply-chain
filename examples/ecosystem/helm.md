@@ -64,6 +64,8 @@ Leave `text` out. If the repository-root `LICENSE` is the intended text, say so 
 comment, because it is not part of the chart.
 
 ```starlark
+load("@package_metadata//licenses/rules:license.bzl", "license")
+
 license(
     name = "license",
     kind = "@package_metadata//licenses/spdx:Apache-2.0",
@@ -119,6 +121,7 @@ the missing `WITH` and parenthesized values are not proof that no chart uses the
 ## Caveats
 
 - The annotation is the only machine-readable declaration and it is optional. A chart
-  without one has no declared license.
+  without one can still declare a license in a `LICENSE` file or in a vendor
+  annotation.
 - The annotation and the `LICENSE` file can disagree. Check the file against the SPDX
   text of the identifier.

@@ -433,3 +433,112 @@ license_group_failure_test(
     licenses = [":graph_mit"],
     message = "a license conjunction needs at least two `licenses`",
 )
+
+# A generated name never repeats another one: the second `LicenseRef-dup` of the
+# expression is `.LicenseRef-dup.2`, which is also the literal name of the
+# identifier `LicenseRef-dup.2`.
+license_kind(
+    name = "dup_kind",
+    full_name = "Duplicate",
+    identifier = "LicenseRef-dup",
+)
+
+license_kind(
+    name = "dup_2_kind",
+    full_name = "Duplicate 2",
+    identifier = "LicenseRef-dup.2",
+)
+
+license(
+    name = "colliding_names_license",
+    expression = "LicenseRef-dup OR LicenseRef-dup OR LicenseRef-dup.2",
+    kinds = [
+        ":dup_kind",
+        ":dup_2_kind",
+    ],
+)
+
+license_json_test(
+    name = "license_json_colliding_names_test",
+    expected = "testdata/colliding_names.license.json",
+    license = ":colliding_names_license",
+)
+
+# The text of a root license with an exception stays the text of the whole
+# attribute, next to the file of the license itself.
+license(
+    name = "root_text_license",
+    expression = "LicenseRef-acme WITH AdditionRef-acme-linking",
+    kinds = [
+        ":graph_acme_kind",
+        ":graph_acme_linking_kind",
+    ],
+    text = "testdata/LICENSE-NOACME",
+    texts = {"LicenseRef-acme": "testdata/LICENSE-ACME"},
+)
+
+license_json_test(
+    name = "license_json_root_text_test",
+    expected = "testdata/root_text.license.json",
+    license = ":root_text_license",
+)
+
+# One kind, spelled two ways: the file of `texts` goes to both operands.
+license(
+    name = "spellings_license",
+    expression = "LicenseRef-acme OR LicenseRef-ACME",
+    kinds = [":graph_acme_kind"],
+    texts = {"LicenseRef-ACME": "testdata/LICENSE-ACME"},
+)
+
+license_json_test(
+    name = "license_json_spellings_test",
+    expected = "testdata/spellings.license.json",
+    license = ":spellings_license",
+)
+
+# The text of a group used by another group covers its licenses without a text.
+license(
+    name = "nested_text_acme",
+    kind = ":graph_acme_kind",
+    text = "testdata/LICENSE-ACME",
+)
+
+license(
+    name = "nested_text_noacme",
+    kind = ":graph_noacme_kind",
+)
+
+license(
+    name = "nested_text_mit",
+    kind = "@package_metadata//licenses/spdx:MIT",
+)
+
+license_disjunction(
+    name = "nested_text_child",
+    licenses = [
+        ":nested_text_acme",
+        ":nested_text_noacme",
+    ],
+    text = "testdata/LICENSE-NOACME",
+)
+
+license_conjunction(
+    name = "nested_text_parent",
+    licenses = [
+        ":nested_text_child",
+        ":nested_text_mit",
+    ],
+)
+
+license_json_test(
+    name = "license_json_nested_group_text_child_test",
+    expected = "testdata/nested_text_child.license.json",
+    license = ":nested_text_child",
+)
+
+license_json_test(
+    name = "license_json_nested_group_text_test",
+    expected = "testdata/nested_text_parent.license.json",
+    license = ":nested_text_parent",
+)
