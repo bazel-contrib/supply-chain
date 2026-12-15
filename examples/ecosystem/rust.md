@@ -19,9 +19,12 @@ identifier (tools such as `askalono`, `licensee`, `scancode-toolkit`,
 `cargo-about` or `cargo-deny` do this), and only then write it in the `BUILD`
 file.
 
-Cargo warns about, and crates.io rejects, expressions that are not valid SPDX,
-so published crates seldom use `LicenseRef-`. They do appear in crates used from
-git, see the third example.
+The Cargo reference says that crates.io interprets `license` as an SPDX 2.3
+expression whose names must be known licenses from the SPDX license list, and
+that a package with a nonstandard license should use `license-file` instead. A
+`LicenseRef-` is not on that list, so a crate published to crates.io is expected
+to use `license-file` for a custom license. `LicenseRef-` in `license` shows up
+in crates that are not published there, see the third example.
 
 ## Introspecting a crate
 

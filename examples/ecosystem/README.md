@@ -20,11 +20,12 @@ Each page follows the same outline:
 | [npm (JavaScript)](npm.md) | SPDX, or `SEE LICENSE IN <file>` | yes | no, by convention |
 | [Java (Maven POM)](maven.md) | free text (`<name>`, `<url>`) | not really | no |
 | [Debian packages](debian.md) | SPDX-like names (DEP-5) | yes (`or`, `and`) | yes (`Files:` plus `License:` paragraphs) |
-| [Alpine packages (apk)](alpine.md) | SPDX | yes | no, the `zlib` package ships no license text |
+| [Alpine packages (apk)](alpine.md) | SPDX expressions (`L:` in `APKINDEX`), a few non-SPDX values | yes (`AND`, `OR`, `WITH`) | no, none of 7 packages checked ships a license text |
 | [Helm](helm.md) | SPDX (annotation), optional | single | no |
 
 "By convention" means the file names (`LICENSE-MIT`, `LICENSE.APACHE`) suggest
 the pairing but nothing declares it, so confirm it against the SPDX text.
 
-The cells for Alpine, Maven, and parts of the other pages that were not checked
-against a real package are marked *(from memory)* in the page itself.
+Every page opens with what was checked against a real package, and marks the
+statements that were not as *(from memory)*. The Alpine row rests on the v3.25
+`main` index and seven packages. The Maven "not really" is from memory.
