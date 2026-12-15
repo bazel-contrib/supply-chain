@@ -66,7 +66,7 @@ _spdx = rule(
         "format": attr.string(
             default = "json-ld",
             values = ["json-ld"],
-            doc = "The output format for the SPDX SBOM. `json-ld` writes SPDX 3.0.1, the only version supported: SPDX 2.3 is no longer generated.",
+            doc = "The output format for the SPDX SBOM. `json-ld` writes SPDX 3.0.1",
         ),
         "out": attr.output(doc = "The output file for the SPDX SBOM."),
         "document_namespace": attr.label(
