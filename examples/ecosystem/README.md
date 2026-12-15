@@ -11,12 +11,20 @@ Each page follows the same outline:
 3. How to map them to targets, using real packages as examples.
 4. Pitfalls.
 
-| Ecosystem | Page |
-| :-------- | :--- |
-| Rust (Cargo) | [rust.md](rust.md) |
-| Helm | [helm.md](helm.md) |
-| npm (JavaScript) | [npm.md](npm.md) |
-| Java (Maven POM) | [maven.md](maven.md) |
-| Debian packages | [debian.md](debian.md) |
-| Alpine packages (apk) | [alpine.md](alpine.md) |
-| Python (PEP 639) | [python.md](python.md) |
+## Comparison
+
+| Ecosystem | Identifier | Expression | License file per identifier |
+| :-------- | :--------- | :--------- | :-------------------------- |
+| [Rust (Cargo)](rust.md) | SPDX (`license`), or a file (`license-file`) | yes | no, by convention |
+| [Python (PEP 639)](python.md) | SPDX (`License-Expression`), older packages: classifiers | yes | no, `License-File` lists files only |
+| [npm (JavaScript)](npm.md) | SPDX, or `SEE LICENSE IN <file>` | yes | no, by convention |
+| [Java (Maven POM)](maven.md) | free text (`<name>`, `<url>`) | not really | no |
+| [Debian packages](debian.md) | SPDX-like names (DEP-5) | yes (`or`, `and`) | yes (`Files:` plus `License:` paragraphs) |
+| [Alpine packages (apk)](alpine.md) | SPDX | yes | no, the `zlib` package ships no license text |
+| [Helm](helm.md) | SPDX (annotation), optional | single | no |
+
+"By convention" means the file names (`LICENSE-MIT`, `LICENSE.APACHE`) suggest
+the pairing but nothing declares it, so confirm it against the SPDX text.
+
+The cells for Alpine, Maven, and parts of the other pages that were not checked
+against a real package are marked *(from memory)* in the page itself.
