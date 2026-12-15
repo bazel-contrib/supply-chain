@@ -21,6 +21,7 @@
 # exist to exercise these scenarios without depending on third parties.
 
 load("@package_metadata//licenses/rules:license.bzl", "license")
+load("@package_metadata//licenses/rules:license_disjunction.bzl", "license_disjunction")
 load("@package_metadata//purl:purl.bzl", "purl")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
@@ -78,10 +79,24 @@ package_metadata(
 )
 
 # A custom license declared by this organization (see //my_org/licenses).
-license(
+# Declared as a graph of targets, equivalent to the SPDX expression
+# `MIT OR LicenseRef-acme-commercial`.
+license_disjunction(
     name = "dual_custom_license",
-    expression = "MIT OR LicenseRef-acme-commercial",
-    kinds = ["//my_org/licenses:acme_commercial"],
+    licenses = [
+        ":dual_custom_mit",
+        ":dual_custom_acme_commercial",
+    ],
+)
+
+license(
+    name = "dual_custom_mit",
+    kind = "@package_metadata//licenses/spdx:MIT",
+)
+
+license(
+    name = "dual_custom_acme_commercial",
+    kind = "//my_org/licenses:acme_commercial",
 )
 
 cc_library(
