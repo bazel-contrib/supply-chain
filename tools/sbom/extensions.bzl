@@ -115,6 +115,13 @@ spdx_validator_toolchain(
 
 """ % jar)
 
+    # Bazel <8.3.0 lacks repository_ctx.repo_metadata
+    if not hasattr(repository_ctx, "repo_metadata"):
+        return None
+
+    # Without a checksum, the archive behind the URL can change.
+    return repository_ctx.repo_metadata(reproducible = bool(repository_ctx.attr.sha256))
+
 spdx_tools_java_repository = repository_rule(
     implementation = _spdx_tools_java_repository_impl,
     attrs = {
