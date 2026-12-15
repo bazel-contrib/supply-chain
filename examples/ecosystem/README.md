@@ -20,12 +20,37 @@ Each page follows the same outline:
 | [npm (JavaScript)](npm.md) | SPDX, or `SEE LICENSE IN <file>` | yes | no, by convention |
 | [Java (Maven POM)](maven.md) | free text (`<name>`, `<url>`) | not really | no |
 | [Debian packages](debian.md) | SPDX-like names (DEP-5) | yes (`or`, `and`) | yes (`Files:` plus `License:` paragraphs) |
-| [Alpine packages (apk)](alpine.md) | SPDX expressions (`L:` in `APKINDEX`), a few non-SPDX values | yes (`AND`, `OR`, `WITH`) | no, none of 7 packages checked ships a license text |
-| [Helm](helm.md) | SPDX (annotation), optional | single | no |
+| [Alpine packages (apk)](alpine.md) | SPDX expressions (`L:` in `APKINDEX`), a few `LicenseRef-` and non-SPDX values | yes (`AND`, `OR`, `WITH`) | no, none of 7 packages checked ships a license text |
+| [Helm](helm.md) | SPDX in an annotation (optional), expressions and `LicenseRef-` also seen | mostly single, `OR` and `AND` seen | no |
+
+## Real examples of each case
+
+Each page has an "Examples by case" section with the packages found, the
+versions, and the `license` graph for the interesting ones. The scans were run
+on 2026-12-14. A dash means none was found in the sample.
+
+| Case | [Rust](rust.md) | [Python](python.md) | [npm](npm.md) | [Maven](maven.md) | [Debian](debian.md) | [Alpine](alpine.md) | [Helm](helm.md) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Single SPDX id | `tokio` | `urllib3` | `lodash` | n/a | `openssl` | `zlib` | `volsync` |
+| `OR` | `syn` | `cryptography` | `type-fest` | `h2` (two `<license>`) | `libnet-dpap-client-perl` | `argon2` | `k8s-object-syncer` |
+| `AND` | `ring` 0.17 | `aiohttp` | `pako` | `jetty-project` (two `<license>`) | `libplacebo` | `acl` | `systemprompt-template` |
+| `WITH` | `rustix` | `wasmtime` | `@bytecodealliance/jco` | `javax.servlet-api` (free text) | `drumgizmo` | `asterisk` | - |
+| Parentheses | `unicode-ident` | `orjson` | - | n/a | `rustc-web` | `ada` | - |
+| `LicenseRef-` | `redisgears_core` (git) | `nvidia-cublas` | `@livekit/local-inference` | n/a | `knewstuff` | `docbook-xsl` | `cachet` |
+| File or pointer only | `ring` 0.16 | `pyinstaller` (legacy) | `tinymce` | `ojdbc8` | `bzip2` | `agetty` | - |
 
 "By convention" means the file names (`LICENSE-MIT`, `LICENSE.APACHE`) suggest
 the pairing but nothing declares it, so confirm it against the SPDX text.
 
 Every page opens with what was checked against a real package, and marks the
-statements that were not as *(from memory)*. The Alpine row rests on the v3.25
-`main` index and seven packages. The Maven "not really" is from memory.
+statements that were not as *(from memory)*. How much each scan covered:
+
+| Ecosystem | Sample |
+| :-------- | :----- |
+| Rust | top 500 crates by downloads |
+| Python | top 6000 PyPI projects by downloads |
+| npm | 22,786 packages of the high-impact list |
+| Helm | 2460 Artifact Hub charts, plus GitHub code search |
+| Debian | 900 random source packages of trixie |
+| Alpine | all 6100 packages of v3.25 `main` (licenses), 7 packages (files) |
+| Maven | hand-picked POMs only, there are no identifiers to scan for |

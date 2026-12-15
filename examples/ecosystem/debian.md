@@ -101,6 +101,74 @@ license(
 
 Use `purl` type `deb`: `pkg:deb/debian/zlib1g@<version>`.
 
+## Examples by case
+
+Found in the `debian/copyright` of 900 random source packages of trixie, read
+from `sources.debian.org` on 2026-12-14. 837 of them use the machine-readable
+format, and 63 are free text (for example `installation-report`).
+
+| Case | Example | Found |
+| :--- | :------ | :---- |
+| Single name | `openssl` 3.5.9 `Apache-2.0`; `gzip` 1.13 `GPL-3+` | most |
+| `or` (lower case, DEP-5) | `libnet-dpap-client-perl` 0.26-4 `Artistic or GPL-1+` | 190 |
+| `OR` (upper case, SPDX style) | `knewstuff` `GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL` | 15 |
+| `and` | `libplacebo` `LGPL-2.1+ and Zlib` | 30 |
+| `AND` (upper case) | `rustc-web` `CC-BY AND MIT` | 2 |
+| `with` exception | `drumgizmo` `GPL-3+ with Autoconf exception`; `autoconf` 2.72-3.1 `GPL-2+ with Autoconf exception` | 14 |
+| Parentheses | `rustc-web` `Apache-2.0 with LLVM exception and (Apache-2.0 or MIT)` | 3 |
+| `LicenseRef-` | `knewstuff` `LicenseRef-KDE-Accepted-GPL` | 6 |
+| Custom names | `bzip2` `BSD-variant`; `sqlite3` `public-domain`; `drumgizmo` `permissive-aclocal`; `libnet-amazon-s3-perl` `other` | 59 |
+| Free-text `copyright` | `installation-report` | 63 |
+
+Both upper-case SPDX style and lower-case DEP-5 style occur, sometimes in the
+same file (`rustc-web`), so a parser must accept both.
+
+`Artistic or GPL-1+` of `libnet-dpap-client-perl`, with `GPL-1+` as the
+`or-later` identifier:
+
+```starlark
+load("@package_metadata//licenses/rules:license.bzl", "license")
+load("@package_metadata//licenses/rules:license_disjunction.bzl", "license_disjunction")
+
+license_disjunction(
+    name = "license",  # Artistic or GPL-1+
+    licenses = [":artistic", ":gpl_1_or_later"],
+)
+
+license(
+    name = "artistic",
+    kind = "@package_metadata//licenses/spdx:Artistic-1.0-Perl",  # check the text: "Artistic" is ambiguous in DEP-5
+    text = "copyright",
+)
+
+license(
+    name = "gpl_1_or_later",
+    kind = "@package_metadata//licenses/spdx:GPL-1.0-or-later",
+    text = "copyright",
+)
+```
+
+`GPL-3+ with Autoconf exception` of `drumgizmo`:
+
+```starlark
+license(
+    name = "gpl_3_autoconf",
+    exception = ":autoconf_exception",
+    kind = "@package_metadata//licenses/spdx:GPL-3.0-or-later",
+    text = "copyright",
+)
+
+license_exception(
+    name = "autoconf_exception",
+    kind = "@package_metadata//licenses/spdx:autoconf-exception-generic-3.0",  # check which variant
+    text = "copyright",
+)
+```
+
+For the names that are not SPDX (`BSD-variant`, `public-domain`, `other`),
+declare a `license_kind` with a `LicenseRef-` identifier of your own, and use the
+`License:` paragraph as `text`.
+
 ## Pitfalls
 
 - Old packages have a free-text `copyright` file, not DEP-5. Read it and compare

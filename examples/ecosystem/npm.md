@@ -94,6 +94,60 @@ license(
 )
 ```
 
+## Examples by case
+
+Found by reading the `latest` of each of the 23,003 names of the
+`npm-high-impact` list through the registry (22,786 answered, read 2026-12-14).
+
+| Case | Example | Found |
+| :--- | :------ | :---- |
+| Single SPDX id | `lodash` 4.18.1 `MIT` | most |
+| `OR` | `type-fest` 6.0.3 `(MIT OR CC0-1.0)`; `rc` 1.2.8 has three | 137 |
+| `AND` | `pako` 3.0.3 `(MIT AND Zlib)`; `victory-vendor` 38.2.0 `MIT AND ISC AND BSD-3-Clause` | 73 |
+| `WITH` exception | `@bytecodealliance/preview2-shim` 0.32.0 `(Apache-2.0 WITH LLVM-exception)`; `mousetrap` 1.6.5 `Apache-2.0 WITH LLVM-exception` | 10 |
+| Parentheses mixing `AND` and `OR` | **none found** | 0 |
+| `LicenseRef-` | `@livekit/local-inference` 0.3.2 `Apache-2.0 AND LicenseRef-LiveKit-Model`; `@progress/kendo-ui` 2026.4.1214 `LicenseRef-LICENSE` (read separately, not part of the scan) | 1 in the scan |
+| `SEE LICENSE IN <file>` | `tinymce` 8.11.1 `SEE LICENSE IN license.md` | 289 |
+| `UNLICENSED` | `@tencent-connect/qqbot-connector` 1.2.0 | 1 |
+| A URL | `highcharts` 13.1.1 `https://www.highcharts.com/license` | 1 |
+| Deprecated `licenses` array | `busboy` 1.6.0 `[{"type": "MIT", "url": ...}]` | 37 |
+| No declaration | | 26 |
+
+`@livekit/local-inference` is an `AND` of an SPDX license and a custom one:
+
+```starlark
+load("@package_metadata//licenses/rules:license.bzl", "license")
+load("@package_metadata//licenses/rules:license_conjunction.bzl", "license_conjunction")
+load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
+
+license_conjunction(
+    name = "license",  # Apache-2.0 AND LicenseRef-LiveKit-Model
+    licenses = [":apache", ":livekit_model"],
+)
+
+license(
+    name = "apache",
+    kind = "@package_metadata//licenses/spdx:Apache-2.0",
+    text = "LICENSE",  # check the real file name in the tarball
+)
+
+license_kind(
+    name = "livekit_model_kind",
+    full_name = "LiveKit model license",
+    identifier = "LicenseRef-LiveKit-Model",
+)
+
+license(
+    name = "livekit_model",
+    kind = ":livekit_model_kind",
+    text = "LICENSE-MODEL",  # placeholder: look in the tarball
+)
+```
+
+`UNLICENSED` grants no license, and has no SPDX identifier to point at. Declare
+a `license_kind` of your own (for example `LicenseRef-UNLICENSED`) if the SBOM
+must contain the package.
+
 ## Pitfalls
 
 - The expression is the author's claim. The tarball may contain code under other

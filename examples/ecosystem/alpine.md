@@ -82,6 +82,66 @@ license_conjunction(
 
 Use `purl` type `apk`: `pkg:apk/alpine/zlib@<version>`.
 
+## Examples by case
+
+Found in the whole v3.25 `main` `APKINDEX` (6100 packages), read on 2026-12-14.
+Counts are of index entries, so subpackages with the same license count too.
+
+| Case | Example | Entries |
+| :--- | :------ | :------ |
+| Single SPDX id | `zlib` `Zlib`; `abseil-cpp` `Apache-2.0` | most |
+| `OR` | `argon2` `Apache-2.0 OR CC0-1.0` | 818 use `OR` |
+| `AND` | `acl` `LGPL-2.1-or-later AND GPL-2.0-or-later` | 1421 use `AND` |
+| `WITH` exception | `asterisk` `GPL-2.0-only WITH Asterisk-linking-protocols-exception` | 199 |
+| Parentheses | `ada` `( Apache-2.0 OR MIT ) AND CC0-1.0`; `cargo` `(Apache-2.0 OR MIT) AND UNLICENSE` | |
+| `LicenseRef-` | `docbook-xsl` `LicenseRef-DMIT`; `libxkbcommon` `MIT AND MIT-open-group AND HPND AND HPND-sell-variant AND LicenseRef-digital-equipment-corporation` | 11 |
+| `custom` (not SPDX) | `amd-ucode` `custom`; `aom` `BSD-2-Clause AND custom` | 199 |
+| `Public-Domain` (not SPDX) | `agetty` `Public-Domain` | 60 |
+
+Parentheses and spaces differ (`( Apache-2.0 OR MIT )`), so normalize before
+parsing.
+
+`ada` as a graph:
+
+```starlark
+license_conjunction(
+    name = "license",  # ( Apache-2.0 OR MIT ) AND CC0-1.0
+    licenses = [":apache_or_mit", ":cc0"],
+)
+
+license_disjunction(
+    name = "apache_or_mit",
+    licenses = [":apache", ":mit"],
+)
+
+license(name = "apache", kind = "@package_metadata//licenses/spdx:Apache-2.0")
+license(name = "mit", kind = "@package_metadata//licenses/spdx:MIT")
+license(name = "cc0", kind = "@package_metadata//licenses/spdx:CC0-1.0")
+```
+
+No `text` is given because the `.apk` ships none. Take the texts from the source
+tarball, or leave them to the SPDX list.
+
+`docbook-xsl` has a custom identifier, which Alpine already writes as a
+`LicenseRef-`:
+
+```starlark
+license_kind(
+    name = "dmit_kind",
+    full_name = "DocBook XSL license (DMIT)",
+    identifier = "LicenseRef-DMIT",
+)
+
+license(
+    name = "license",
+    kind = ":dmit_kind",
+    text = "COPYING",  # from the source tarball
+)
+```
+
+For `custom`, which is not a valid identifier, declare a `license_kind` with a
+`LicenseRef-` of your own and read the upstream source for the text.
+
 ## Pitfalls
 
 - `license=` is the packager's declaration, checked by nobody against the

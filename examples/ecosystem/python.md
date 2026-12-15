@@ -98,6 +98,50 @@ Only classifiers, which map to the same two licenses, but without the `OR`
 repository's `LICENSE` file says "either", so the classifiers alone would give the
 wrong answer. Read the file.
 
+## Examples by case
+
+Found in the top 6000 PyPI projects by downloads (PyPI JSON, read 2026-12-14).
+5999 answered. 2030 of them (34%) have a `License-Expression`, and 252 declare
+nothing at all.
+
+| Case | Example | In the sample |
+| :--- | :------ | :------------ |
+| Single SPDX id | `urllib3` 2.8.0 `MIT` | 1959 |
+| `OR` | `cryptography` 51.0.1 `Apache-2.0 OR BSD-3-Clause` | 37 |
+| `AND` | `aiohttp` 3.14.5 `Apache-2.0 AND MIT`; `numpy` 2.5.5 lists five | 33 |
+| `WITH` exception | `wasmtime` 51.0.0 `Apache-2.0 WITH LLVM-exception`; `jdk4py` 25.0.5.1 `GPL-2.0-only WITH Classpath-exception-2.0` | 6 |
+| Parentheses | `orjson` 3.13.0 `MPL-2.0 AND (Apache-2.0 OR MIT)`; `marisa-trie` 1.4.2 `MIT AND (BSD-2-Clause OR LGPL-2.1-or-later)` | 3 |
+| `LicenseRef-` | `nvidia-cublas` 13.11.0.59 `LicenseRef-NVIDIA-Proprietary` | 27 |
+| Legacy free text, with exception | `pyinstaller` 6.22.3 `GPLv2-or-later with a special exception…`; `psycopg2` 2.9.13 `LGPL with exceptions` | 9 mention an exception |
+| Legacy, name only in a classifier | `requests` 2.34.2 (`license` `Apache-2.0`, classifier `Apache Software License`) | |
+
+`WITH` and `AND` of `llvmlite` 0.50.0 (`BSD-2-Clause AND Apache-2.0 WITH
+LLVM-exception`) show the two together. Mapping is the same as in
+[rust.md](rust.md): a `license` with `exception = ...` per `WITH`, nested under a
+`license_conjunction`.
+
+`nvidia-cublas` uses a custom id, which needs a `license_kind` of your own:
+
+```starlark
+load("@package_metadata//licenses/rules:license.bzl", "license")
+load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
+
+license_kind(
+    name = "nvidia_proprietary_kind",
+    full_name = "NVIDIA proprietary license",
+    identifier = "LicenseRef-NVIDIA-Proprietary",
+)
+
+license(
+    name = "license",
+    kind = ":nvidia_proprietary_kind",
+    text = "nvidia_cublas-13.11.0.59.dist-info/licenses/LICENSE",  # check the file name in the wheel
+)
+```
+
+*(From memory)* PEP 639 expects a `LicenseRef-` to be explained by a file listed
+in `License-File`. Check that against the wheel's `licenses/` directory.
+
 ## Pitfalls
 
 - Many distributions on PyPI still use the old fields, or only a free-text

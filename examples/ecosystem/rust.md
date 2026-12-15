@@ -172,6 +172,87 @@ license(
 `SSPL-1.0` is an SPDX identifier, so its file can be checked against the SPDX
 text. `RSALv2` has none, hence the `LicenseRef-`.
 
+## Examples by case
+
+Found in the top 500 crates by downloads (crates.io API, read 2026-12-14). The
+first version the API listed was used, which is not always the newest.
+
+| Case | Example | In the top 500 |
+| :--- | :------ | :------------- |
+| Single SPDX id | `tokio` 1.54.2 `MIT` | most of the rest |
+| `OR` | `syn` 3.0.10 `MIT OR Apache-2.0` | 323 |
+| `AND` | `ring` 0.17.14 `Apache-2.0 AND ISC` | 9 |
+| `WITH` exception | `rustix` 1.1.6 `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` | 7 |
+| Parentheses | `unicode-ident` 1.0.27 `(MIT OR Apache-2.0) AND Unicode-3.0` | 5 |
+| Deprecated `/` | `version_check` 0.9.5 `MIT/Apache-2.0`, `fnv` 1.0.7 `Apache-2.0 / MIT` | 29 |
+| `LicenseRef-` | none on crates.io in the sample; `redisgears_core` (git crate), see above | 0 |
+| `license-file` only | none in the sample; `ring` 0.16.20, see above | 0 |
+
+The Cargo reference calls the `/` separator deprecated. It reads as a choice in
+the examples above, but confirm that with the project.
+
+`WITH` binds tighter than `OR` and `AND`, so `rustix` is an `OR` of three terms,
+the first of which is a license with an exception:
+
+```starlark
+load("@package_metadata//licenses/rules:license.bzl", "license")
+load("@package_metadata//licenses/rules:license_disjunction.bzl", "license_disjunction")
+load("@package_metadata//licenses/rules:license_exception.bzl", "license_exception")
+
+license_disjunction(
+    name = "license",  # Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
+    licenses = [":apache_llvm", ":apache", ":mit"],
+)
+
+license(
+    name = "apache_llvm",
+    exception = ":llvm_exception",
+    kind = "@package_metadata//licenses/spdx:Apache-2.0",
+    text = "LICENSE-APACHE",
+)
+
+license_exception(
+    name = "llvm_exception",
+    kind = "@package_metadata//licenses/spdx:llvm-exception",
+    text = "LICENSE-APACHE",  # the crate ships the exception in the same file
+)
+
+license(
+    name = "apache",
+    kind = "@package_metadata//licenses/spdx:Apache-2.0",
+    text = "LICENSE-APACHE",
+)
+
+license(
+    name = "mit",
+    kind = "@package_metadata//licenses/spdx:MIT",
+    text = "LICENSE-MIT",
+)
+```
+
+Check which file holds the exception text in the real crate before using these
+file names.
+
+Parentheses are nesting. `(MIT OR Apache-2.0) AND Unicode-3.0` of `unicode-ident`:
+
+```starlark
+license_conjunction(
+    name = "license",
+    licenses = [":mit_or_apache", ":unicode"],
+)
+
+license_disjunction(
+    name = "mit_or_apache",
+    licenses = [":mit", ":apache"],
+)
+
+license(name = "unicode", kind = "@package_metadata//licenses/spdx:Unicode-3.0", text = "LICENSE-UNICODE")
+license(name = "mit", kind = "@package_metadata//licenses/spdx:MIT", text = "LICENSE-MIT")
+license(name = "apache", kind = "@package_metadata//licenses/spdx:Apache-2.0", text = "LICENSE-APACHE")
+```
+
+The file names above are placeholders. Look at the tarball.
+
 ## Pitfalls
 
 - Missing license files: crates can omit them from the package (`include` and
