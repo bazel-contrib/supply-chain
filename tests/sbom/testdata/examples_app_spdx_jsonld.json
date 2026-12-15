@@ -72,7 +72,7 @@
     {
       "creationInfo": "_:CreationInfo-1",
       "name": "ACME Commercial License",
-      "simplelicensing_licenseText": "NOASSERTION",
+      "simplelicensing_licenseText": "ACME Commercial License (sample)\n\nThis is a placeholder text for the custom license LicenseRef-acme-commercial,\nused by the examples in this repository. A real organization would put the full\ntext of its commercial license here.\n",
       "spdxId": "SPDXRef:LicenseRef-acme-commercial-1",
       "type": "expandedlicensing_CustomLicense"
     },
