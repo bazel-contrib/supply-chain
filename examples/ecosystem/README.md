@@ -43,14 +43,4 @@ on 2026-12-14. A dash means none was found in the sample.
 the pairing but nothing declares it, so confirm it against the SPDX text.
 
 Every page opens with what was checked against a real package, and marks the
-statements that were not as *(from memory)*. How much each scan covered:
-
-| Ecosystem | Sample |
-| :-------- | :----- |
-| Rust | top 500 crates by downloads |
-| Python | top 6000 PyPI projects by downloads |
-| npm | 22,786 packages of the high-impact list |
-| Helm | 2460 Artifact Hub charts, plus GitHub code search |
-| Debian | 900 random source packages of trixie |
-| Alpine | all 6100 packages of v3.25 `main` (licenses), 7 packages (files) |
-| Maven | hand-picked POMs only, there are no identifiers to scan for |
+statements that were not as *(from memory)*.
