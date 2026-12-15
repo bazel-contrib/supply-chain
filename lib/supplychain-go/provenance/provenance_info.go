@@ -6,9 +6,18 @@ import (
 	"io"
 	"iter"
 
+	"github.com/google/uuid"
+
 	"github.com/bazel-contrib/supply-chain/lib/supplychain-go"
 	"github.com/bazel-contrib/supply-chain/lib/supplychain-go/internal/jsonfile"
 	"github.com/bazel-contrib/supply-chain/lib/supplychain-go/label"
+)
+
+var (
+	// provenanceIDNamespace is the UUID to use for the UUIDv5 namespace for auto-generating IDs of [ProvenanceInfo].
+	//
+	// Randomly chosen. Do not change.
+	provenanceIDNamespace = uuid.MustParse("a909974b-2671-4286-ac7a-947f7be9a031")
 )
 
 // ProvenanceInfo describes a single node in Bazel's configured target graph.
@@ -29,6 +38,19 @@ type ProvenanceInfo interface {
 	//
 	// See also https://medium.com/@johnsiilver/writing-an-interface-that-only-sub-packages-can-implement-fe36e7511449
 	provenanceInfoPrivate()
+
+	// GetID returns a UUID identifying this provenance.
+	//
+	// If the provenance file has an `id` field, its value is returned.
+	// Otherwise, the ID is derived from the file's content as a version 5
+	// (SHA-1) UUID, so reading the same file always yields the same ID.
+	//
+	// A derived ID depends on the exact bytes of the JSON object, including
+	// key order and whitespace within it, so semantically equal files that
+	// are formatted differently get different IDs. Writing a provenance with
+	// [WriteProvenanceInfo] or [WriteProvenanceInfoToFile] records its ID in
+	// the `id` field, which keeps it stable from then on.
+	GetID() uuid.UUID
 
 	// GetLabel returns the label of the target this provenance is for.
 	//
@@ -75,6 +97,7 @@ func WriteProvenanceInfoToFile(path string, provenance ProvenanceInfo) error {
 }
 
 type provenanceInfo struct {
+	ID              uuid.UUID
 	Label           label.Label
 	Type            ComponentType
 	PackageMetadata []string
@@ -87,6 +110,10 @@ type provenanceInfo struct {
 var _ ProvenanceInfo = (*provenanceInfo)(nil)
 
 func (p *provenanceInfo) provenanceInfoPrivate() {}
+
+func (p *provenanceInfo) GetID() uuid.UUID {
+	return p.ID
+}
 
 func (p *provenanceInfo) GetLabel() label.Label {
 	return p.Label
@@ -132,6 +159,7 @@ var _ json.Marshaler = (*provenanceInfo)(nil)
 var _ json.Unmarshaler = (*provenanceInfo)(nil)
 
 type rawProvenanceInfo struct {
+	ID              *uuid.UUID        `json:"id,omitempty"`
 	Label           string            `json:"label"`
 	Type            ComponentType     `json:"type"`
 	PackageMetadata []string          `json:"package_metadata"`
@@ -142,6 +170,12 @@ func (p *provenanceInfo) UnmarshalJSON(data []byte) error {
 	var raw rawProvenanceInfo
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
+	}
+
+	if raw.ID != nil {
+		p.ID = *raw.ID
+	} else {
+		p.ID = uuid.NewSHA1(provenanceIDNamespace, data)
 	}
 
 	l, err := label.Parse(raw.Label)
@@ -158,10 +192,15 @@ func (p *provenanceInfo) UnmarshalJSON(data []byte) error {
 }
 
 func (p *provenanceInfo) MarshalJSON() ([]byte, error) {
-	return json.Marshal(&rawProvenanceInfo{
+	raw := &rawProvenanceInfo{
 		Label:           p.Label.String(),
 		Type:            p.Type,
 		PackageMetadata: p.PackageMetadata,
 		Dependencies:    p.Dependencies,
-	})
+	}
+	if p.ID.Version() != 0 {
+		raw.ID = &p.ID
+	}
+
+	return json.Marshal(raw)
 }
