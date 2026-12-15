@@ -14,3 +14,9 @@ Each page follows the same outline:
 | Ecosystem | Page |
 | :-------- | :--- |
 | Rust (Cargo) | [rust.md](rust.md) |
+| Helm | [helm.md](helm.md) |
+| npm (JavaScript) | [npm.md](npm.md) |
+| Java (Maven POM) | [maven.md](maven.md) |
+| Debian packages | [debian.md](debian.md) |
+| Alpine packages (apk) | [alpine.md](alpine.md) |
+| Python (PEP 639) | [python.md](python.md) |
