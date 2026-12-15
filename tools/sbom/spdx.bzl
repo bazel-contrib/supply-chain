@@ -2,14 +2,12 @@ load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("providers.bzl", "SbomInfo")
 
 def _spdx_impl(ctx):
-    out_path = (
-        ctx.attr.out.name if ctx.attr.out != None else "%s.txt" % ctx.attr.name if ctx.attr.format == "tag-value" else "%s.yaml" % ctx.attr.name if ctx.attr.format == "yaml" else "%s.json" % ctx.attr.name
-    )
+    out_path = ctx.attr.out.name if ctx.attr.out != None else "%s.json" % ctx.attr.name
 
     out = ctx.actions.declare_file(out_path)
     strict = ctx.attr._strict_validations[BuildSettingInfo].value
 
-    # creationInfo.created (mandatory in SPDX 2.3 and 3.0.1) comes from Bazel's own
+    # creationInfo.created (mandatory in SPDX 3.0.1) comes from Bazel's own
     # build-stamping mechanism. Bazel always writes the time of the invocation to
     # ctx.version_file (volatile-status.txt), also without --stamp, so the file
     # is only passed to the generator when the build is stamped. Otherwise the
@@ -66,9 +64,9 @@ _spdx = rule(
         ),
         "sbom": attr.label(doc = "The sbom target to generate the SPDX SBOM from."),
         "format": attr.string(
-            default = "json",
-            values = ["json", "yaml", "tag-value", "json-ld"],
-            doc = "The output format for the SPDX SBOM. `json`, `yaml` and `tag-value` write SPDX 2.3; `json-ld` writes SPDX 3.0.1.",
+            default = "json-ld",
+            values = ["json-ld"],
+            doc = "The output format for the SPDX SBOM. `json-ld` writes SPDX 3.0.1, the only version supported: SPDX 2.3 is no longer generated.",
         ),
         "out": attr.output(doc = "The output file for the SPDX SBOM."),
         "document_namespace": attr.label(

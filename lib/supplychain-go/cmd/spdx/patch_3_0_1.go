@@ -2,10 +2,16 @@ package main
 
 import (
 	"fmt"
+	"io"
+	"os"
 
 	supplychain "github.com/bazel-contrib/supply-chain/lib/supplychain-go"
 	spdx "github.com/spdx/tools-golang/spdx/v3/v3_0"
 )
+
+// warnings is where the generator reports what it could not put in the
+// document.
+var warnings io.Writer = os.Stderr
 
 // patchFiles creates a file of the purpose patch for every patch of the
 // packages, and a patchedBy relationship from the package to it. Relationship
