@@ -97,6 +97,7 @@ license(
 license(
     name = "dual_custom_acme_commercial",
     kind = "//my_org/licenses:acme_commercial",
+    text = "LICENSE-acme-commercial",
 )
 
 cc_library(
