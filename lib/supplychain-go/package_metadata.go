@@ -10,6 +10,7 @@ import (
 
 	"github.com/package-url/packageurl-go"
 
+	"github.com/bazel-contrib/supply-chain/lib/supplychain-go/internal/jsonfile"
 	"github.com/bazel-contrib/supply-chain/lib/supplychain-go/label"
 )
 
@@ -32,39 +33,22 @@ type PackageMetadata interface {
 
 // ReadPackageMetadata deserializes `PackageMetadata` from the provided reader.
 func ReadPackageMetadata(r io.Reader) (PackageMetadata, error) {
-	var metadata packageMetadata
-	if err := json.NewDecoder(r).Decode(&metadata); err != nil {
-		return nil, err
-	}
-
-	return &metadata, nil
+	return jsonfile.Read[packageMetadata](r)
 }
 
 // ReadPackageMetadataFromFile deserializes `PackageMetadata` from a file with the provided path.
 func ReadPackageMetadataFromFile(path string) (PackageMetadata, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-
-	return ReadPackageMetadata(f)
+	return jsonfile.ReadFromFile[packageMetadata](path)
 }
 
 // WritePackageMetadata serializes `PackageMetadata` to the provided reader.
-func WritePackageMetadata(r io.Writer, metadata PackageMetadata) error {
-	return json.NewEncoder(r).Encode(metadata)
+func WritePackageMetadata(w io.Writer, metadata PackageMetadata) error {
+	return jsonfile.Write(w, metadata)
 }
 
 // WritePackageMetadataToFile serializes `PackageMetadata` into a file with the provided path.
 func WritePackageMetadataToFile(path string, metadata PackageMetadata) error {
-	f, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
-	return WritePackageMetadata(f, metadata)
+	return jsonfile.WriteToFile(path, metadata)
 }
 
 // GetPackageAttribute returns the provided attribute from the `PackageMetadata`.
@@ -115,8 +99,8 @@ func parseAttributeFile[T any](path string, d PackageAttributeDescriptor[T]) (*T
 }
 
 type packageMetadata struct {
-	Label      label.Label
-	PURL       packageurl.PackageURL
+	Label label.Label
+	PURL  packageurl.PackageURL
 	// Attributes maps the kind to the paths of its attribute files. Kinds
 	// that do not allow multiple attributes have exactly one path.
 	Attributes map[string][]string

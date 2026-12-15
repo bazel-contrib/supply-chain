@@ -1,14 +1,20 @@
 load("@package_metadata//purl:purl.bzl", "purl")
 load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
 
+package(
+    default_package_metadata = [
+        "//:package_metadata",
+    ],
+)
+
 go_library(
     name = "spdx_lib",
     srcs = [
         "license_2_3.go",
         "license_3_0_1.go",
+        "main.go",
         "patch_2_3.go",
         "patch_3_0_1.go",
-        "main.go",
         "spdx_2_3.go",
         "spdx_3_0_1.go",
     ],
@@ -16,7 +22,10 @@ go_library(
     visibility = ["//visibility:private"],
     # A purl without a version does not identify the tool, and "HEAD" is not
     # a version: development builds do not report one.
-    x_defs = {"toolPURL": "" if module_version() in (None, "HEAD") else purl.bazel(module_name(), module_version())},
+    x_defs = {"toolPURL": "" if module_version() in (None, "HEAD") else purl.bazel(
+        module_name(),
+        module_version(),
+    )},
     deps = [
         "//:supplychain-go",
         "//internal/sbom",

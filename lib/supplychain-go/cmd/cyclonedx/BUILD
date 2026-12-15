@@ -1,5 +1,11 @@
 load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
 
+package(
+    default_package_metadata = [
+        "//:package_metadata",
+    ],
+)
+
 go_library(
     name = "cyclonedx_lib",
     srcs = [
