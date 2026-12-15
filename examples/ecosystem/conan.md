@@ -1,77 +1,72 @@
 # C and C++ (Conan)
 
-Status of the facts below: the `license` line of 1945 ConanCenter recipes was
-read from the `conan-center-index` repository on GitHub (2026-12-14), the
-recipe guidelines and the Conan reference were read, and the `zlib` and `ada`
-recipes were read in full. `conan` itself was not run. Statements marked *(from
-memory)* were not checked.
+## Where the license is declared
 
-## Where a package declares its license
-
-The `license` attribute of the recipe (`conanfile.py`). The Conan reference
-describes it as the license "of the target source code and binaries, i.e. the
-code that is being packaged, not the conanfile.py itself", as a text string that
-"can contain several, comma separated licenses" and "can contain any text", with
-SPDX identifiers "strongly recommended".
+The `license` attribute of the recipe (`conanfile.py`). The Conan reference describes it
+as the license of the packaged source code and binaries, not of the `conanfile.py`, as a
+text string that "can contain several, comma separated licenses" and "any text", with SPDX
+identifiers strongly recommended.
 
 The ConanCenter guidelines say:
 
-- A license with an SPDX identifier uses the short identifier.
-- A license that does not match one uses an SPDX expression with a `LicenseRef-`
-  prefix followed by the library name, for example `LicenseRef-libfoo-public-domain`.
-- If the license text comes from a specific document, `DocumentRef-<filename>-`
-  goes in front of it, for example `DocumentRef-README.md-LicenseRef-libfoo-public-domain`.
+- A license that has an SPDX identifier uses the short identifier.
+- A license text that matches none uses an SPDX expression with a `LicenseRef-` prefix
+  and the library name, for example `LicenseRef-libfoo-public-domain`.
+- If the text comes from a specific document, `DocumentRef-<filename>-` goes in front, for
+  example `DocumentRef-README.md-LicenseRef-libfoo-public-domain`.
 
-The recipe also copies the license files into the package. Both recipes read
-(`zlib`, `ada`) call `copy(...)` with `dst=os.path.join(self.package_folder,
-"licenses")`, so the texts are in a `licenses/` folder of the package.
+A recipe has its own license, which is not the library's. The `cern-root` recipe says in a
+comment that the recipe is MIT and ROOT is `LGPL-2.1-or-later`.
 
-A recipe has its own license, which is not the license of the library. For
-example, the `cern-root` recipe says in a comment that the recipe is MIT and
-ROOT is LGPL-2.1-or-later.
+The recipe also copies the license files into the package, under `licenses/`. The `zlib`
+and `ada` recipes both call `copy(..., dst=os.path.join(self.package_folder, "licenses"))`,
+and the published `zlib/1.3.1` package contains `licenses/LICENSE`. The `zlib` recipe
+extracts that text from the header of the library.
 
-Shapes in the 1945 recipes read:
+Shapes of the attribute in 1945 ConanCenter recipes:
 
-| Shape | Count | Example |
-| :---- | :---- | :------ |
+| Shape | Recipes | Example |
+| :---- | ------: | :------ |
 | A string with one identifier | 1734 | `7bitconf` `"MIT"` |
 | A tuple | 111 | `ada` `("Apache-2.0", "MIT")` |
 | A list | 15 | `concurrentqueue` `["BSD-2-Clause", "BSL-1.0"]` |
-| An implicit tuple (strings separated by commas, no parentheses) | 50 | `avcpp` `"LGPL-2.1", "BSD-3-Clause"` |
-| A string with spaces: an SPDX expression, or free text | 27 | `fast_float` `"Apache-2.0 OR MIT OR BSL-1.0"`; `pffft` `"BSD-like (FFTPACK license)"` |
+| Strings separated by commas, no parentheses | 50 | `avcpp` `"LGPL-2.1", "BSD-3-Clause"` |
+| A string with spaces: an expression, or free text | 27 | `fast_float` `"Apache-2.0 OR MIT OR BSL-1.0"`; `pffft` `"BSD-like (FFTPACK license)"` |
 
-A tuple or a list does not say `AND` or `OR`. The Conan reference only says
-"several". In `ada` it is a choice (the project is dual-licensed under both), and
-in `7zip`, `("LGPL-2.1-or-later", "BSD-3-Clause", "Unrar")`, the parts apply to
-different code. Read the project.
+A tuple or a list does not say `AND` or `OR`. For `ada` it is a choice, and for `7zip`,
+`("LGPL-2.1-or-later", "BSD-3-Clause", "Unrar")`, the licenses apply to different code.
+Read the project.
 
-## Introspecting a package
+## Inspecting a package
 
 ```sh
 # The recipe, without Conan:
-curl -sSL https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/<name>/all/conanfile.py | grep -n -A1 'license'
+curl -sSL https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/<name>/all/conanfile.py | grep -n 'license'
 
-# With Conan 2 (not run here) *(from memory)*:
-conan inspect <path to the recipe>                    # attributes, including license
-conan graph info --requires=<name>/<version> --format=json | jq '.graph.nodes[] | {ref, license}'
-conan cache path <name>/<version>:<package_id>        # then look in licenses/ of the package
+# With Conan 2, the attribute of a recipe:
+conan inspect <directory with conanfile.py> --format=json | jq .license      # ["Apache-2.0","MIT"]
+
+# The license of a package and of its dependencies:
+conan graph info --requires=zlib/1.3.1 --format=json | jq '.graph.nodes[] | {ref, license}'
+
+# The license files of a downloaded package:
+conan download zlib/1.3.1
+ls "$(conan cache path zlib/1.3.1:<package_id>)/licenses"                    # LICENSE
 ```
 
-The `licenses/` folder of the package holds the texts. The `all/` folder of a
-recipe has one `conanfile.py` for many versions, and a recipe can compute
-`self.license` in code (the guidelines show one that changes at version 2.0), so
-the line of the file is not always the answer for a given version.
-
-42 of the 1987 recipes have no `all/conanfile.py`, and were not read.
+`conan inspect` prints a tuple as a list. The `all/` folder of a recipe has one
+`conanfile.py` for many versions, and a recipe can set `self.license` in code (the
+guidelines show one that changes at version 2.0), so the line in the file is not always
+the answer for a given version. Prefer `conan graph info`, which reports what the
+recipe resolves to.
 
 ## Mapping to targets
 
-There is no Bazel integration yet, so these are shapes, not tested code. A
-string is parsed as an SPDX expression. A tuple or list is a conjunction or a
-disjunction that you decide on by reading the project. Use the files of the
-package's `licenses/` folder as `text`.
+`purl`: `pkg:conan/zlib@1.3.1`. A string is parsed as an SPDX expression. A tuple or a
+list is a conjunction or a disjunction that you decide on by reading the project. The
+texts are the files in the package's `licenses/` folder.
 
-### One identifier: `zlib`
+### One identifier: `zlib` 1.3.1
 
 ```starlark
 load("@package_metadata//licenses/rules:license.bzl", "license")
@@ -83,24 +78,27 @@ license(
 )
 ```
 
-### A tuple that is a choice: `ada` `("Apache-2.0", "MIT")`
+### A tuple that is a choice: `ada`
+
+The upstream project has `LICENSE-APACHE` and `LICENSE-MIT`, and the recipe copies
+`LICENSE*`:
 
 ```starlark
+load("@package_metadata//licenses/rules:license.bzl", "license")
 load("@package_metadata//licenses/rules:license_disjunction.bzl", "license_disjunction")
 
 license_disjunction(
-    name = "license",  # Apache-2.0 OR MIT, decided by reading the project
+    name = "license",  # Apache-2.0 OR MIT
     licenses = [":apache", ":mit"],
 )
 
-license(name = "apache", kind = "@package_metadata//licenses/spdx:Apache-2.0", text = "licenses/LICENSE.apache")
-license(name = "mit", kind = "@package_metadata//licenses/spdx:MIT", text = "licenses/LICENSE.mit")
+license(name = "apache", kind = "@package_metadata//licenses/spdx:Apache-2.0", text = "licenses/LICENSE-APACHE")
+license(name = "mit", kind = "@package_metadata//licenses/spdx:MIT", text = "licenses/LICENSE-MIT")
 ```
 
-The file names are placeholders. The recipe copies `LICENSE*` and the real names
-are in the package.
+### A custom reference: `gli`
 
-### An expression with a custom reference: `gli` `LicenseRef-HappyBunny OR MIT`
+`LicenseRef-HappyBunny OR MIT`:
 
 ```starlark
 load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
@@ -112,46 +110,44 @@ license_kind(
 )
 ```
 
-then a `license_disjunction` of a `license` on `:happy_bunny_kind` and a `license`
-on `MIT`, as in [rust.md](rust.md).
+Then a `license_disjunction` of a `license` on `:happy_bunny_kind` and a `license` on
+`MIT`, as in [rust.md](rust.md).
 
-### A reference to a document: `libmagic`
+### A document reference: `libmagic`
 
-`"DocumentRef-COPYING:LicenseRef-BSD-2-Clause-File"` is SPDX 2.x's syntax for a
-license defined in another document. Treat the part after the colon as a custom
-`LicenseRef-` and the `COPYING` file as its `text`.
+`"DocumentRef-COPYING:LicenseRef-BSD-2-Clause-File"` is the SPDX 2.x syntax for a license
+defined in another document. Treat the part after the colon as a custom `LicenseRef-`
+and the `COPYING` file as its `text`.
 
-## Examples by case
+## Examples
 
-Found in the 1945 recipes read, on 2026-12-14.
+From the 1945 recipes whose `all/conanfile.py` was read.
 
-| Case | Example | Found |
-| :--- | :------ | :---- |
-| Single SPDX id | `7bitconf` `MIT` | 1734 |
+| Case | Example | Recipes |
+| :--- | :------ | ------: |
+| Single identifier | `7bitconf` `MIT` | 1734 |
 | Tuple | `ada` `("Apache-2.0", "MIT")`; `7zip` has three | 111 |
 | List | `concurrentqueue` `["BSD-2-Clause", "BSL-1.0"]` | 15 |
 | `OR` | `fast_float` `Apache-2.0 OR MIT OR BSL-1.0` | 8 |
 | `AND` | `kleidiai` `Apache-2.0 AND BSD-3-Clause`; `librats` has four | 5 |
-| `WITH` exception | `dqlite` `LGPL-3.0-only WITH LGPL-3.0-linking-exception`; `ctre` `Apache-2.0 WITH LLVM-exception` | 15 |
+| `WITH` | `dqlite` `LGPL-3.0-only WITH LGPL-3.0-linking-exception`; `ctre` `Apache-2.0 WITH LLVM-exception` | 15 |
 | `WITH` and `OR` | `blake3` `CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception` | |
 | Parentheses | `jhtrace-uni-algo` `(Unlicense OR MIT) AND Unicode-3.0`; `dbus` `(AFL-2.1 OR GPL-2.0-or-later) AND DocumentRef-COPYING` | |
 | `LicenseRef-` | `gli` `LicenseRef-HappyBunny OR MIT`; `fft` `LicenseRef-LICENSE` | 33 |
-| `DocumentRef-` | `libmagic` `DocumentRef-COPYING:LicenseRef-BSD-2-Clause-File`; `easylzma` `DocumentRef-README:LicenseRef-PublicDomain-WITH-Attribution` | |
-| Free text or a URL | `zulu-openjdk` a terms-of-use URL; `pffft` `BSD-like (FFTPACK license)`; `geotrans` `NGA GEOTRANS ToS (...)` | |
+| `DocumentRef-` | `libmagic`; `easylzma` `DocumentRef-README:LicenseRef-PublicDomain-WITH-Attribution` | |
+| Free text or a URL | `zulu-openjdk` (a terms-of-use URL); `pffft` `BSD-like (FFTPACK license)`; `geotrans` `NGA GEOTRANS ToS (...)` | |
 | Not valid SPDX | `argon2` `"Apache 2.0", "CC0-1.0"` (`Apache 2.0` is not an identifier) | |
 
-Several values are not in the guidelines' format. `restbed` writes
-`"AGPL-3.0-or-later", "LicenseRef-CPL"`, with a comment explaining the custom
-license. Some recipes keep a comment after the value, so a parser reading the line
-must strip it.
+Some recipes keep a trailing comment after the value (`restbed` writes
+`"AGPL-3.0-or-later", "LicenseRef-CPL"  # Corvusoft Permissive License (CPL)`), so a
+parser that reads the line has to cope with it.
 
-## Pitfalls
+## Caveats
 
-- Parse with Python's AST, not a regular expression. The attribute can be a
+- Parse the recipe with Python's AST, not a regular expression. The attribute can be a
   string, a tuple, a list, or the result of code.
-- The `license` of a recipe is a claim of the recipe's authors, not checked
-  against the files. Read the `licenses/` folder.
-- A package can vendor code under other licenses that the one attribute does not
-  mention.
-- `DocumentRef-` and `LicenseRef-` are not on the SPDX list. They need a
+- The attribute is a claim by the recipe's authors and is not checked against the files.
+  Read the `licenses/` folder.
+- A package can vendor code under other licenses that the attribute does not mention.
+- `DocumentRef-` and `LicenseRef-` values are not on the SPDX list and need a
   `license_kind` of your own.

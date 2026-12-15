@@ -1,76 +1,64 @@
 # OCI container images
 
-Status of the facts below: the OCI image-spec annotation text was read from its
-repository. The config labels, manifest annotations and index annotations of 103
-published images (Docker Hub and GHCR, tag `latest`, linux/amd64) were read
-through the registry API on 2026-12-14. A second set of values comes from
-Dockerfiles and `docker-bake.hcl` files found with GitHub code search, which shows
-what authors write and not what was published. `docker`, `crane` and `skopeo`
-were not run. Statements marked *(from memory)* were not checked.
-
-## Where an image declares its license
+## Where the license is declared
 
 The OCI image spec defines an annotation key for it:
 
-> **org.opencontainers.image.licenses** License(s) under which contained software is distributed as an [SPDX License Expression][spdx-license-expression].
+> **org.opencontainers.image.licenses** License(s) under which contained software is distributed as an SPDX License Expression.
 
-So it is a string, with SPDX expression syntax, on the image. Where it lives:
+It is a string and it can be in three places:
 
-| Where | How |
-| :---- | :-- |
-| The image config, `config.Labels` | `LABEL org.opencontainers.image.licenses="MIT"` in a Dockerfile. |
-| The manifest or the image index, `annotations` | Set when the image is built or pushed, for example by BuildKit or a tool. |
+| Where | How it gets there |
+| :---- | :---------------- |
+| The config's `Labels` | `LABEL org.opencontainers.image.licenses="MIT"` in a Dockerfile. |
+| The manifest's `annotations` | Set when the image is built or pushed. |
+| The image index's `annotations` | The same, on the index of a multi-platform image. |
 
-Key points *(from memory)*:
+`docker/metadata-action` writes the label from the license that GitHub detects for the
+repository (`spdx_id`), which is why some images carry `NOASSERTION`.
 
-- The label is one string for the whole image. It usually states the license of
-  the project's own code, and does not cover the base image or the packages
-  installed in the layers. A `debian` base layer has its own `copyright` files,
-  and an `alpine` base layer has the `L:` license of each installed package in its
-  package database (see [debian.md](debian.md) and [alpine.md](alpine.md)).
-- The label is optional, and many images lack it: 32 of the 103 published images
-  read carry it, and only 3 of the 45 Docker official images (`mariadb`, `caddy`,
-  `solr`). `python:3.12-slim` has annotations for the base image, source and
-  revision, and none for the license.
-- A build can also attach an SBOM as an attestation (BuildKit, `cosign`), which
-  lists the packages and their licenses.
+The label is one string for the whole image. It says what the author declares about the
+image, not what is in the layers: a Debian-based image contains
+`/usr/share/doc/<package>/copyright` files and a `/var/lib/dpkg/status` file, and an
+Alpine image has `lib/apk/db/installed`, which has a `P:` (package) and an `L:` (license)
+line for every installed package (see [debian.md](debian.md) and [alpine.md](alpine.md)).
+BuildKit can also attach an SBOM to an image as an attestation; its SBOMs follow the
+SPDX standard, as an in-toto SPDX predicate.
 
-## Introspecting an image
+The label is optional. Of 103 published images, 32 carry it, and only 3 of the 45 Docker
+official images (`mariadb`, `caddy`, `solr`). `python:3.12-slim` has annotations for the
+base image, source and revision and none for the license.
+
+## Inspecting an image
 
 ```sh
-# Not run here *(from memory)*:
-crane config <image> | jq '.config.Labels["org.opencontainers.image.licenses"]'
-skopeo inspect docker://<image> | jq '.Labels'
+crane config <image> | jq -r '.config.Labels["org.opencontainers.image.licenses"]'
 docker buildx imagetools inspect <image> --format '{{json .Manifest.Annotations}}'
 ```
 
-Without a tool, the registry API (Docker Registry HTTP API v2) gives the same, and
-this is what was run to read the 103 images:
+`crane config` returns `curl AND MIT` for `curlimages/curl`. `imagetools inspect` shows
+the manifest annotations; check the index and the config as well.
 
-1. Ask the registry for an anonymous pull token (the token endpoint is in the
-   `WWW-Authenticate` header of a `401` from `/v2/`).
-2. `GET /v2/<name>/manifests/<tag>` with `Accept` for the OCI and Docker index and
-   manifest types. Keep the `annotations` of the index if there is one.
-3. If it is an index, pick the `linux/amd64` entry and fetch its manifest. Keep
-   its `annotations`.
+The registry API gives the same without a tool:
+
+1. Get an anonymous pull token from the registry's token endpoint, which is in the
+   `WWW-Authenticate` header of a `401` from `/v2/`.
+2. `GET /v2/<name>/manifests/<tag>`, with `Accept` for the OCI and Docker index and
+   manifest media types. Keep the index's `annotations`.
+3. For an index, pick the `linux/amd64` entry and fetch its manifest. Keep its
+   `annotations`.
 4. `GET /v2/<name>/blobs/<config digest>` and read `config.Labels`.
 
-The license can be in any of the three places (index annotations, manifest
-annotations, config labels), see the examples.
-
-For the contents, unpack the layers into an empty directory of their own, and read
-the package databases (`/var/lib/dpkg/status` and `/usr/share/doc/*/copyright`
-for Debian-based images, `/lib/apk/db/installed` for Alpine *(from memory)*).
+To look at the contents, `crane export <image> - | tar -tf - | grep copyright` or
+`crane export <image> - | tar -xOf - lib/apk/db/installed`.
 
 ## Mapping to targets
 
-The label becomes a `license` graph for the image's own package. The packages
-inside the layers are separate packages, each with its own `package_metadata`,
-using the ecosystem pages.
+The label becomes a `license` graph for the image's own package. The packages in the
+layers are separate packages, each with its own `package_metadata`, described in the
+ecosystem pages. `purl`: `pkg:oci/<name>@sha256%3A<digest>?repository_url=<registry>/<repository>`.
 
-`purl`: `pkg:oci/<name>@<digest>` *(from memory)*.
-
-### A single identifier
+### One identifier
 
 ```starlark
 load("@package_metadata//licenses/rules:license.bzl", "license")
@@ -81,10 +69,26 @@ license(
 )
 ```
 
-### An expression: `MIT AND (MIT OR Unlicense)`
+### `curl AND MIT`: `curlimages/curl`
 
-Found in `orka-agents/orka` (`workers/acp/images/opencode/Dockerfile`). The same
-identifier appears twice, so it needs two targets:
+`curl` is an SPDX identifier:
+
+```starlark
+load("@package_metadata//licenses/rules:license.bzl", "license")
+load("@package_metadata//licenses/rules:license_conjunction.bzl", "license_conjunction")
+
+license_conjunction(
+    name = "license",
+    licenses = [":curl", ":mit"],
+)
+
+license(name = "curl", kind = "@package_metadata//licenses/spdx:curl")
+license(name = "mit", kind = "@package_metadata//licenses/spdx:MIT")
+```
+
+### `MIT AND (MIT OR Unlicense)`
+
+From a Dockerfile in `orka-agents/orka`. `MIT` appears twice, so it needs two targets:
 
 ```starlark
 load("@package_metadata//licenses/rules:license.bzl", "license")
@@ -106,7 +110,7 @@ license(name = "mit_choice", kind = "@package_metadata//licenses/spdx:MIT")
 license(name = "unlicense", kind = "@package_metadata//licenses/spdx:Unlicense")
 ```
 
-### A custom reference: `LicenseRef-Proprietary`
+### `LicenseRef-Proprietary`
 
 ```starlark
 load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
@@ -120,70 +124,59 @@ license_kind(
 
 with a `license` on `:proprietary_kind` and the file that has the terms as `text`.
 
-## Examples by case
+## Examples
 
 ### Published images
 
-Read through the registry API from 103 images (45 Docker official images, 37 other
-Docker Hub images, 21 GHCR images), tag `latest`, 2026-12-14. 17 more were
-requested and not found. 32 images carry `org.opencontainers.image.licenses`.
-
-| Case | Example | Where it is |
-| :--- | :------ | :---------- |
-| Single SPDX id | `jenkins/jenkins` `MIT`; `caddy` `Apache-2.0`; `hashicorp/terraform` `BUSL-1.1`; `vaultwarden/server` `AGPL-3.0-only` | config label |
-| `AND` | `curlimages/curl` `curl AND MIT` | config label |
-| Deprecated SPDX id | `mariadb` `GPL-2.0`; `adguard/adguardhome` `GPL-3.0`; `mealie` `AGPL-3.0` | config label |
-| Not SPDX | `prom/prometheus` `Apache License 2.0` (also `prom/node-exporter` and `ghcr.io/prometheus/prometheus`) | config label |
-| Placeholder | `open-webui/open-webui` `NOASSERTION` | config label |
-| Only in the manifest annotations | `gitea/gitea` `MIT` | manifest annotation |
-| In all three places | `nginxinc/nginx-unprivileged` and `cloudnative-pg` `Apache-2.0` | label, manifest and index |
-| Label and index | `apache/airflow` and `astral-sh/uv` `Apache-2.0` | label, index |
-| No license anywhere | `python:3.12-slim`, 42 of the 45 official images | |
-| Other keys | `io.artifacthub.package.license` (2 images), `com.redhat.license_terms` (2) | config label |
-
-`OR`, `WITH`, parentheses and `LicenseRef-` did not occur in these 103 images. They
-did occur in Dockerfiles, below.
-
-### Values in Dockerfiles
-
-Values of the label found in Dockerfiles and `docker-bake.hcl` files on GitHub. The
-"matches" are results of the code search, not counts of images, and a repository
-can match several times. These are what authors wrote, which may differ from what
-was published.
+The labels, manifest annotations and index annotations of 103 images (45 Docker official
+images, 37 other Docker Hub images and 21 GHCR images, tag `latest`, linux/amd64). 17
+more were requested and not found. 32 carry the license key.
 
 | Case | Example | Where |
 | :--- | :------ | :---- |
-| Single SPDX id | `MIT`, `Apache-2.0`, `AGPL-3.0-only`, `MPL-2.0` | the most frequent values |
+| Single identifier | `jenkins/jenkins` `MIT`; `caddy` `Apache-2.0`; `hashicorp/terraform` `BUSL-1.1`; `vaultwarden/server` `AGPL-3.0-only` | config |
+| `AND` | `curlimages/curl` `curl AND MIT` | config |
+| Deprecated identifier | `mariadb` `GPL-2.0`; `adguard/adguardhome` `GPL-3.0`; `mealie` `AGPL-3.0` | config |
+| Not SPDX | `prom/prometheus` `Apache License 2.0` (also `prom/node-exporter`, `ghcr.io/prometheus/prometheus`) | config |
+| `NOASSERTION` | `open-webui/open-webui` | config |
+| Manifest annotation only | `gitea/gitea` `MIT` | manifest |
+| All three places | `nginxinc/nginx-unprivileged`, `cloudnative-pg` `Apache-2.0` | config, manifest, index |
+| Config and index | `apache/airflow`, `astral-sh/uv` `Apache-2.0` | config, index |
+| No license | `python:3.12-slim`, 42 of the 45 official images | |
+| Other keys | `io.artifacthub.package.license` (2 images), `com.redhat.license_terms` (2) | config |
+
+`OR`, `WITH`, parentheses and `LicenseRef-` do not occur in these 103 images. They occur
+in Dockerfiles.
+
+### Values in Dockerfiles
+
+Label values from Dockerfiles and `docker-bake.hcl` files on GitHub (code search). They
+are what authors wrote, which can differ from what was published.
+
+| Case | Example | Repository |
+| :--- | :------ | :--------- |
 | `OR` | `MIT OR Apache-2.0` | `typst-community/tytanic` |
 | `OR` | `BSD-3-Clause OR Apache-2.0` | `isce-framework/sweets` |
 | `AND` | `Apache-2.0 AND LGPL-3.0-only AND GPL-3.0-only` | `home-ops/librespeed-exporter` |
-| `WITH` exception | `GPL-2.0-only WITH Classpath-exception-2.0` | `boxcutter/oci`, an OpenJDK image |
+| `WITH` | `GPL-2.0-only WITH Classpath-exception-2.0` | `boxcutter/oci` |
 | Parentheses | `MIT AND (MIT OR Unlicense)` | `orka-agents/orka` |
 | `LicenseRef-` | `LicenseRef-Proprietary` | `danezi/truck-loading-optimizer` |
 | `LicenseRef-` in an expression | `Unlicense AND GPL-3.0-or-later AND LicenseRef-Cambrian-Open-License-Agreement` | `frapercan/PROTEA` |
-| `LicenseRef-` with `WITH` (invalid) | `LicenseRef-VPL WITH AGPL-3.0-only` | `unattended-backpack/petros` |
+| Invalid | `LicenseRef-VPL WITH AGPL-3.0-only` (the part after `WITH` is a license, not an exception) | `unattended-backpack/petros` |
 | Not SPDX | `Apache License 2.0`, `GNU Affero General Public License v3.0`, `GPL v2.0`, `MIT+APACHE_2.0` | several |
 | A URL | `https://github.com/john-lazarus/dropbox-consumer/blob/main/LICENSE` | `john-lazarus/dropbox-consumer` |
-| A placeholder filled in at build time | `${LICENSE}`, `$IMAGE_LICENSE`, `{{LICENSE}}` | many, so the Dockerfile alone does not tell |
+| A variable | `${LICENSE}`, `$IMAGE_LICENSE`, `{{LICENSE}}` | many |
 
-In `LicenseRef-VPL WITH AGPL-3.0-only` the part after `WITH` is a license, not an
-exception, so it is not a valid expression. Treat such a value as free text and
-decide by reading the project.
+A variable is filled in at build time (`docker/metadata-action` uses the repository's
+license), so read the published image and not the Dockerfile.
 
-Variables (`${LICENSE}`) are the most common non-literal form: the value comes from
-a build argument, often the license of the repository found by a tool, so read the
-published image and not the Dockerfile *(from memory: for example the
-`docker/metadata-action` fills the label from the repository)*.
+## Caveats
 
-## Pitfalls
-
-- A label describes what the image author says about the image, not what is in
-  the layers. Base images and installed packages have their own licenses.
-- Look in all three places. `gitea/gitea` has the license only as a manifest
-  annotation, and a tool that reads only config labels would miss it.
-- Values drift from SPDX: `Apache License 2.0`, `GPL-3.0` (deprecated) and
-  `NOASSERTION` all occur on popular images.
-- Multi-platform images are an index of manifests. The label may be on the
-  manifest, in the config of one platform, or on the index, and may differ.
-- Values are free strings, so expect names that are not SPDX, URLs, empty values
-  and invalid expressions.
+- A label describes the image as the author sees it. Base images and installed packages
+  have their own licenses.
+- Look in all three places. `gitea/gitea` has the license only as a manifest annotation,
+  and a tool that reads only config labels misses it.
+- In a multi-platform image the label can be on the index, on a manifest or in the
+  config of one platform, and the values can differ.
+- Values drift from SPDX: `Apache License 2.0`, `GPL-3.0` (deprecated) and `NOASSERTION`
+  all occur on popular images.

@@ -1,16 +1,10 @@
 # Debian packages
 
-Status of the facts below: the `zlib1g` 1.3.dfsg+really1.3.1-1+deb13u1 `.deb`
-was downloaded and unpacked (with `ar` and `tar`, since `dpkg` was not run), and
-its installed `copyright` was read. Statements marked *(from memory)* were not
-checked.
-
-## Where a package declares its license
+## Where the license is declared
 
 `debian/copyright` in the source package, installed as
-`/usr/share/doc/<package>/copyright` (verified: `usr/share/doc/zlib1g/copyright`
-is in the `.deb`, with the same stanzas as the source). Most packages use the machine-readable
-DEP-5 format (`Format: .../copyright-format/1.0/`). zlib's file looks like this:
+`/usr/share/doc/<package>/copyright`. Of 900 sampled packages, 837 use the
+machine-readable format (DEP-5). zlib's file, which is the same in the source and in the `zlib1g` `.deb`:
 
 ```
 Files: *
@@ -28,36 +22,41 @@ License: Zlib
  warranty. ...
 ```
 
-- `Files:` stanzas give a glob pattern and the `License:` that covers it.
-- A standalone `License: <name>` paragraph carries the **full text** for that
-  name. This is the one ecosystem here where a file maps to a license name by
-  design.
-- `License:` can be an expression with `or` and `and`, and `+` means or-later
-  *(from memory)*.
-- The names are DEP-5 short names, **not always SPDX** *(from memory)*: `Expat`
-  is MIT, `GPL-2+` is `GPL-2.0-or-later`, and `Zlib` is the same as SPDX. Translate
-  them.
+What the DEP-5 specification says:
 
-## Introspecting a package
+- A `Files:` stanza gives patterns and the `License:` that covers them. More general
+  stanzas come first and more specific ones override them.
+- A stanza with only a `License:` field holds the full text for that short name.
+- License names are case-insensitive and contain no spaces. In a combination, `or`
+  separates licenses the user can choose from, and `and` separates licenses that must
+  all be complied with.
+- A trailing `+` means "or any later version": `GPL-1+`.
+- An exception is written `with <keyword> exception`, for example
+  `GPL-3+ with Autoconf exception`.
+- The short names are not SPDX identifiers. `Expat` is MIT, and `public-domain` is the
+  keyword for a work not subject to copyright.
+
+This is the one ecosystem here where files map to license names by design.
+
+## Inspecting a package
 
 ```sh
-apt-get download <package>                       # the .deb, without installing
-dpkg-deb -x <package>_<version>.deb out/         # unpack into an empty directory
+apt-get download <package>
+dpkg-deb -x <package>_<version>.deb out/        # unpack into an empty directory
 cat out/usr/share/doc/<package>/copyright
-dpkg-deb -I <package>_<version>.deb              # control metadata
+dpkg-deb -c <package>_<version>.deb             # list the files
 ```
 
 The source copy is at
-`https://sources.debian.org/data/main/<letter>/<source>/<version>/debian/copyright`.
-A source package builds several binary packages, so look at the
-`debian/copyright` of the **source** and at which files each binary package
-contains (`dpkg -c <deb>`).
+`https://sources.debian.org/data/main/<first letter>/<source>/<version>/debian/copyright`.
+One source package builds several binary packages, so read the `debian/copyright` of the
+source and check which files each binary package contains.
 
 ## Mapping to targets
 
-Each `License:` name becomes a `license`, with its paragraph (copied to a file)
-as `text`. A `Files:` stanza that has an expression becomes a
-`license_conjunction` or `license_disjunction`.
+Each `License:` name becomes a `license`, with its paragraph as `text`. A name that is
+not an SPDX identifier needs a `license_kind` with a `LicenseRef-` identifier of your
+own. `purl`: `pkg:deb/debian/zlib1g@<version>`.
 
 ### `License: Zlib`: zlib
 
@@ -67,64 +66,11 @@ load("@package_metadata//licenses/rules:license.bzl", "license")
 license(
     name = "license",
     kind = "@package_metadata//licenses/spdx:Zlib",
-    text = "copyright",  # the file installed in /usr/share/doc/zlib1g/
+    text = "usr/share/doc/zlib1g/copyright",
 )
 ```
 
-### A package with several licenses
-
-The illustration below is constructed, not a real package. Suppose
-`debian/copyright` has `Files: *` under `LGPL-2.1+` and `Files: src/crypto/*`
-under `Expat`. They are different parts of the code, so they are not a choice.
-Use the stanza that covers the whole binary as the root and the others as
-`and` terms, or declare one `package_metadata` per part if the parts ship in
-different binary packages:
-
-```starlark
-license_conjunction(
-    name = "license",  # LGPL-2.1-or-later AND MIT
-    licenses = [":lgpl", ":mit"],
-)
-
-license(
-    name = "lgpl",
-    kind = "@package_metadata//licenses/spdx:LGPL-2.1-or-later",
-    text = "copyright",
-)
-
-license(
-    name = "mit",
-    kind = "@package_metadata//licenses/spdx:MIT",
-    text = "copyright",
-)
-```
-
-Use `purl` type `deb`: `pkg:deb/debian/zlib1g@<version>`.
-
-## Examples by case
-
-Found in the `debian/copyright` of 900 random source packages of trixie, read
-from `sources.debian.org` on 2026-12-14. 837 of them use the machine-readable
-format, and 63 are free text (for example `installation-report`).
-
-| Case | Example | Found |
-| :--- | :------ | :---- |
-| Single name | `openssl` 3.5.9 `Apache-2.0`; `gzip` 1.13 `GPL-3+` | most |
-| `or` (lower case, DEP-5) | `libnet-dpap-client-perl` 0.26-4 `Artistic or GPL-1+` | 190 |
-| `OR` (upper case, SPDX style) | `knewstuff` `GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL` | 15 |
-| `and` | `libplacebo` `LGPL-2.1+ and Zlib` | 30 |
-| `AND` (upper case) | `rustc-web` `CC-BY AND MIT` | 2 |
-| `with` exception | `drumgizmo` `GPL-3+ with Autoconf exception`; `autoconf` 2.72-3.1 `GPL-2+ with Autoconf exception` | 14 |
-| Parentheses | `rustc-web` `Apache-2.0 with LLVM exception and (Apache-2.0 or MIT)` | 3 |
-| `LicenseRef-` | `knewstuff` `LicenseRef-KDE-Accepted-GPL` | 6 |
-| Custom names | `bzip2` `BSD-variant`; `sqlite3` `public-domain`; `drumgizmo` `permissive-aclocal`; `libnet-amazon-s3-perl` `other` | 59 |
-| Free-text `copyright` | `installation-report` | 63 |
-
-Both upper-case SPDX style and lower-case DEP-5 style occur, sometimes in the
-same file (`rustc-web`), so a parser must accept both.
-
-`Artistic or GPL-1+` of `libnet-dpap-client-perl`, with `GPL-1+` as the
-`or-later` identifier:
+### `Artistic or GPL-1+`: `libnet-dpap-client-perl` 0.26-4
 
 ```starlark
 load("@package_metadata//licenses/rules:license.bzl", "license")
@@ -137,43 +83,68 @@ license_disjunction(
 
 license(
     name = "artistic",
-    kind = "@package_metadata//licenses/spdx:Artistic-1.0-Perl",  # check the text: "Artistic" is ambiguous in DEP-5
-    text = "copyright",
+    kind = "@package_metadata//licenses/spdx:Artistic-1.0-Perl",
+    text = "usr/share/doc/libnet-dpap-client-perl/copyright",
 )
 
 license(
     name = "gpl_1_or_later",
     kind = "@package_metadata//licenses/spdx:GPL-1.0-or-later",
-    text = "copyright",
+    text = "usr/share/doc/libnet-dpap-client-perl/copyright",
 )
 ```
 
-`GPL-3+ with Autoconf exception` of `drumgizmo`:
+`Artistic` has no version, so compare the text in the file with the SPDX Artistic
+licenses to pick the identifier.
+
+### `GPL-3+ with Autoconf exception`: `drumgizmo`
 
 ```starlark
+load("@package_metadata//licenses/rules:license.bzl", "license")
+load("@package_metadata//licenses/rules:license_exception.bzl", "license_exception")
+
 license(
     name = "gpl_3_autoconf",
     exception = ":autoconf_exception",
     kind = "@package_metadata//licenses/spdx:GPL-3.0-or-later",
-    text = "copyright",
+    text = "usr/share/doc/drumgizmo/copyright",
 )
 
 license_exception(
     name = "autoconf_exception",
-    kind = "@package_metadata//licenses/spdx:autoconf-exception-generic-3.0",  # check which variant
-    text = "copyright",
+    kind = "@package_metadata//licenses/spdx:autoconf-exception-generic-3.0",
+    text = "usr/share/doc/drumgizmo/copyright",
 )
 ```
 
-For the names that are not SPDX (`BSD-variant`, `public-domain`, `other`),
-declare a `license_kind` with a `LicenseRef-` identifier of your own, and use the
-`License:` paragraph as `text`.
+The SPDX list has several Autoconf exceptions. Read the text to choose the one that
+matches.
 
-## Pitfalls
+## Examples
 
-- Old packages have a free-text `copyright` file, not DEP-5. Read it and compare
-  the text with SPDX.
-- `Files: *` is the default, and later stanzas override it for their files. A
-  package under `A` with one directory under `B` is `A AND B`, not `A OR B`.
-- Non-DFSG parts are removed in Debian (`Files-Excluded:` in zlib's file), so the
-  Debian source is not identical to the upstream tarball.
+From the `debian/copyright` of 900 random trixie source packages; 837 use DEP-5.
+
+| Case | Example | Occurrences |
+| :--- | :------ | ----------: |
+| Single name | `openssl` 3.5.9 `Apache-2.0`; `gzip` 1.13 `GPL-3+` | |
+| `or` | `libnet-dpap-client-perl` 0.26-4 `Artistic or GPL-1+` | 190 |
+| `OR` (SPDX style) | `knewstuff` `GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL` | 15 |
+| `and` | `libplacebo` `LGPL-2.1+ and Zlib` | 30 |
+| `AND` (SPDX style) | `rustc-web` `CC-BY AND MIT` | 2 |
+| `with` | `drumgizmo` `GPL-3+ with Autoconf exception`; `autoconf` 2.72-3.1 `GPL-2+ with Autoconf exception` | 14 |
+| Parentheses | `rustc-web` `BSD-2-Clause and (Apache-2.0 or MIT)` | 3 |
+| `LicenseRef-` | `knewstuff` `LicenseRef-KDE-Accepted-GPL` | 6 |
+| Custom names | `bzip2` `BSD-variant`; `sqlite3` `public-domain`; `drumgizmo` `permissive-aclocal`; `libnet-amazon-s3-perl` `other` | 59 |
+| Free-text `copyright` | `installation-report` | 63 |
+
+Upper-case SPDX style and lower-case DEP-5 style both occur, sometimes in one file
+(`rustc-web`), so a parser has to accept both.
+
+## Caveats
+
+- Older packages have a free-text `copyright` file. Read it and compare it with the
+  SPDX text.
+- Overlapping `Files:` stanzas override each other, so the stanzas split the files.
+  How the licenses of different stanzas combine in the binary package is your decision.
+- The Debian source is not always identical to the upstream tarball. zlib's file has a
+  `Files-Excluded:` list of upstream files that were removed.

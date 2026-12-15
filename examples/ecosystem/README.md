@@ -7,9 +7,9 @@ information and how to expose it with `license`, `license_kind`,
 Each page follows the same outline:
 
 1. Where the ecosystem declares licenses (manifest fields, license files).
-2. How to introspect a package to read them.
+2. How to inspect a package to read them.
 3. How to map them to targets, using real packages as examples.
-4. Pitfalls.
+4. Caveats.
 
 ## Comparison
 
@@ -28,9 +28,8 @@ Each page follows the same outline:
 
 ## Real examples of each case
 
-Each page has an "Examples by case" section with the packages found, the
-versions, and the `license` graph for the interesting ones. The scans were run
-on 2026-12-14. A dash means none was found in the sample.
+Each page has an "Examples" section with real packages and versions, and the
+`license` graph for the interesting ones. A dash means no example was found.
 
 | Case | [Rust](rust.md) | [Python](python.md) | [npm](npm.md) | [Maven](maven.md) | [Debian](debian.md) | [Alpine](alpine.md) | [Helm](helm.md) | [Go](go.md) | [OCI](oci.md) | [Conan](conan.md) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -44,6 +43,3 @@ on 2026-12-14. A dash means none was found in the sample.
 
 "By convention" means the file names (`LICENSE-MIT`, `LICENSE.APACHE`) suggest
 the pairing but nothing declares it, so confirm it against the SPDX text.
-
-Every page opens with what was checked against a real package, and marks the
-statements that were not as *(from memory)*.

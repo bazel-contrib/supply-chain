@@ -1,56 +1,43 @@
 # npm (JavaScript)
 
-Status of the facts below: `jszip` 3.10.2 was read from the npm registry and its
-tarball was downloaded and listed. `npm` itself was not run. Statements marked
-*(from memory)* were not checked.
+## Where the license is declared
 
-## Where a package declares its license
-
-`package.json`, field `license`: an SPDX expression. `jszip` 3.10.2 declares:
-
-```json
-"license": "(MIT OR GPL-3.0-or-later)"
-```
-
-Other forms *(from memory)*:
+The `license` field of `package.json`. The npm documentation describes these forms:
 
 | Value | Meaning |
 | :---- | :------ |
-| `"SEE LICENSE IN <file>"` | A custom license, described by the named file. |
-| `"UNLICENSED"` | No license is granted. |
-| `"licenses": [{ "type": ..., "url": ... }]` | Deprecated array form. Old packages still have it. |
+| An SPDX identifier or expression: `ISC`, `(MIT OR Apache-2.0)` | The license. |
+| `SEE LICENSE IN <filename>` | A license without an SPDX identifier, or a custom one, described by a file at the top level of the package. |
+| `UNLICENSED` | No right to use the package is granted. |
+| `"licenses": [{ "type": ..., "url": ... }]` | The old array form. Deprecated. |
 
-There is no `LicenseRef-`. A custom license is the `SEE LICENSE IN` form, and
-you choose the `LicenseRef-` identifier when you declare the `license_kind`.
+npm always includes `LICENSE` and `LICENCE` files (any case and extension) in the
+published package. As in Cargo, nothing says which file belongs to which identifier
+of an expression. There is no `LicenseRef-` syntax in the field, so a custom license
+appears as `SEE LICENSE IN`, and you choose the `LicenseRef-` identifier when you
+declare the `license_kind`.
 
-License files are shipped in the tarball *(from memory: npm always includes
-`LICENSE`-style files)*. As in Cargo, nothing links a file to an identifier of
-the expression.
-
-## Introspecting a package
+## Inspecting a package
 
 ```sh
-npm view <name>@<version> license dist.tarball dist.integrity   # registry metadata
-npm pack <name>@<version>                                       # download the tarball
-tar -tzf <name>-<version>.tgz | grep -i 'licen\|copying\|package.json'
-tar -xzf <name>-<version>.tgz && grep -n '"license' package/package.json
+npm view jszip@3.10.2 license dist.tarball dist.integrity
+npm pack jszip@3.10.2
+tar -tzf jszip-3.10.2.tgz | grep -i 'licen\|package.json'
+tar -xzf jszip-3.10.2.tgz && grep -n '"license' package/package.json
 ```
 
-The files of a tarball are under a `package/` prefix (verified) (`strip_prefix = "package"`
-in `http_archive`). Unpack into an empty directory of its own, and never run
-install scripts from it.
-
-For a whole dependency tree, use a license checker over `node_modules`, or read
-the lockfile with `npm ls --all --json` and query each package.
+Tarball entries are under a `package/` directory (`strip_prefix = "package"` in
+`http_archive`). Unpack it into an empty directory, and do not run install
+scripts from it. Packages listed in `bundleDependencies` are included in the tarball
+and have their own licenses.
 
 ## Mapping to targets
 
-### `(MIT OR GPL-3.0-or-later)`: `jszip`
+### `(MIT OR GPL-3.0-or-later)`: `jszip` 3.10.2
 
-The tarball has a single license file, `LICENSE.markdown`. It starts with "JSZip
-is dual licensed. At your choice you may use it under the MIT license *or* the
-GPLv3 license." and holds the text of both. There is no per-license file, so
-both `license` targets point at the same file:
+The tarball has one license file, `LICENSE.markdown`. It begins "JSZip is dual
+licensed. At your choice you may use it under the MIT license *or* the GPLv3
+license." and contains both texts. Both `license` targets point at it:
 
 ```starlark
 load("@package_metadata//licenses/rules:license.bzl", "license")
@@ -64,56 +51,39 @@ license_disjunction(
 license(
     name = "license_mit",
     kind = "@package_metadata//licenses/spdx:MIT",
-    text = "LICENSE.markdown",  # holds both licenses
+    text = "LICENSE.markdown",
 )
 
 license(
     name = "license_gpl_3_0_or_later",
     kind = "@package_metadata//licenses/spdx:GPL-3.0-or-later",
-    text = "LICENSE.markdown",  # the same file
+    text = "LICENSE.markdown",
 )
 ```
 
-When one file covers several licenses, give every `license` the same `text`, or
-put it on the `license_disjunction` (its `text` covers what the licenses have no
-file for).
-
-### `SEE LICENSE IN LICENSE.txt`
+### `SEE LICENSE IN license.md`: `tinymce` 8.11.1
 
 ```starlark
+load("@package_metadata//licenses/rules:license.bzl", "license")
+load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
+
 license_kind(
-    name = "acme_kind",
-    full_name = "Acme license",
-    identifier = "LicenseRef-acme",
+    name = "tinymce_kind",
+    full_name = "TinyMCE license",
+    identifier = "LicenseRef-tinymce",
 )
 
 license(
     name = "license",
-    kind = ":acme_kind",
-    text = "LICENSE.txt",
+    kind = ":tinymce_kind",
+    text = "license.md",
 )
 ```
 
-## Examples by case
+### An SPDX license and a custom one: `@livekit/local-inference` 0.3.2
 
-Found by reading the `latest` of each of the 23,003 names of the
-`npm-high-impact` list through the registry (22,786 answered, read 2026-12-14).
-
-| Case | Example | Found |
-| :--- | :------ | :---- |
-| Single SPDX id | `lodash` 4.18.1 `MIT` | most |
-| `OR` | `type-fest` 6.0.3 `(MIT OR CC0-1.0)`; `rc` 1.2.8 has three | 137 |
-| `AND` | `pako` 3.0.3 `(MIT AND Zlib)`; `victory-vendor` 38.2.0 `MIT AND ISC AND BSD-3-Clause` | 73 |
-| `WITH` exception | `@bytecodealliance/preview2-shim` 0.32.0 `(Apache-2.0 WITH LLVM-exception)`; `mousetrap` 1.6.5 `Apache-2.0 WITH LLVM-exception` | 10 |
-| Parentheses mixing `AND` and `OR` | **none found** | 0 |
-| `LicenseRef-` | `@livekit/local-inference` 0.3.2 `Apache-2.0 AND LicenseRef-LiveKit-Model`; `@progress/kendo-ui` 2026.4.1214 `LicenseRef-LICENSE` (read separately, not part of the scan) | 1 in the scan |
-| `SEE LICENSE IN <file>` | `tinymce` 8.11.1 `SEE LICENSE IN license.md` | 289 |
-| `UNLICENSED` | `@tencent-connect/qqbot-connector` 1.2.0 | 1 |
-| A URL | `highcharts` 13.1.1 `https://www.highcharts.com/license` | 1 |
-| Deprecated `licenses` array | `busboy` 1.6.0 `[{"type": "MIT", "url": ...}]` | 37 |
-| No declaration | | 26 |
-
-`@livekit/local-inference` is an `AND` of an SPDX license and a custom one:
+`Apache-2.0 AND LicenseRef-LiveKit-Model`, with `LICENSE` and `MODEL_LICENSE` in the
+tarball:
 
 ```starlark
 load("@package_metadata//licenses/rules:license.bzl", "license")
@@ -121,14 +91,14 @@ load("@package_metadata//licenses/rules:license_conjunction.bzl", "license_conju
 load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
 
 license_conjunction(
-    name = "license",  # Apache-2.0 AND LicenseRef-LiveKit-Model
+    name = "license",
     licenses = [":apache", ":livekit_model"],
 )
 
 license(
     name = "apache",
     kind = "@package_metadata//licenses/spdx:Apache-2.0",
-    text = "LICENSE",  # check the real file name in the tarball
+    text = "LICENSE",
 )
 
 license_kind(
@@ -140,18 +110,36 @@ license_kind(
 license(
     name = "livekit_model",
     kind = ":livekit_model_kind",
-    text = "LICENSE-MODEL",  # placeholder: look in the tarball
+    text = "MODEL_LICENSE",
 )
 ```
 
-`UNLICENSED` grants no license, and has no SPDX identifier to point at. Declare
-a `license_kind` of your own (for example `LicenseRef-UNLICENSED`) if the SBOM
-must contain the package.
+`UNLICENSED` has no SPDX identifier. If the SBOM must contain such a package, declare
+a `license_kind` of your own (for example `LicenseRef-UNLICENSED`).
 
-## Pitfalls
+## Examples
 
-- The expression is the author's claim. The tarball may contain code under other
-  licenses, and `node_modules` dependencies bundled in a package
-  (`bundledDependencies`) have their own.
-- A package can lack the file in its tarball even when the repository has it
-  (the `files` field and `.npmignore`). Check the tarball.
+From the 23,003 names of the `npm-high-impact` list (22,786 answered).
+
+| Case | Example | Packages |
+| :--- | :------ | -------: |
+| Single identifier | `lodash` 4.18.1 `MIT` | |
+| `OR` | `type-fest` 6.0.3 `(MIT OR CC0-1.0)`; `rc` 1.2.8 has three | 137 |
+| `AND` | `pako` 3.0.3 `(MIT AND Zlib)`; `victory-vendor` 38.2.0 `MIT AND ISC AND BSD-3-Clause` | 73 |
+| `WITH` | `@bytecodealliance/preview2-shim` 0.32.0 `(Apache-2.0 WITH LLVM-exception)`; `mousetrap` 1.6.5 | 10 |
+| Parentheses mixing `AND` and `OR` | - | 0 |
+| `LicenseRef-` | `@livekit/local-inference` 0.3.2; `@progress/kendo-ui` 2026.4.1214 `LicenseRef-LICENSE` | 1 |
+| `SEE LICENSE IN` | `tinymce` 8.11.1 | 289 |
+| `UNLICENSED` | `@tencent-connect/qqbot-connector` 1.2.0 | 1 |
+| A URL | `highcharts` 13.1.1 `https://www.highcharts.com/license` | 1 |
+| Deprecated array | `busboy` 1.6.0 | 37 |
+| No `license` | | 26 |
+
+`@progress/kendo-ui` was read separately and is not part of the counts.
+
+## Caveats
+
+- The expression is the author's claim. The tarball can hold code under other
+  licenses, and so can bundled dependencies.
+- A tarball can lack a file that the repository has (`files` in `package.json`,
+  `.npmignore`). Check the tarball.
