@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"iter"
 
 	"github.com/bazel-contrib/supply-chain/lib/supplychain-go"
 	"github.com/bazel-contrib/supply-chain/lib/supplychain-go/internal/jsonfile"
@@ -13,8 +14,10 @@ import (
 // ProvenanceInfo describes a single node in Bazel's configured target graph.
 //
 // It records the label of the [Target], the [ComponentType] the target
-// produces, and the package metadata directly attached to it. Transitive
-// dependencies are not included; each target has its own ProvenanceInfo.
+// produces, the package metadata directly attached to it, and its outgoing
+// edges to its direct dependencies (see [DependencyInfo]). Transitive
+// dependencies are reached by following those edges; each target has its own
+// ProvenanceInfo.
 //
 // ProvenanceInfo cannot be implemented outside this package. Obtain instances
 // with [ReadProvenanceInfo] or [ReadProvenanceInfoFromFile].
@@ -43,6 +46,10 @@ type ProvenanceInfo interface {
 	// read on every call. If any file cannot be read, GetPackageMetadata
 	// returns nil and an error joining all read failures.
 	GetPackageMetadata() ([]supplychain.PackageMetadata, error)
+
+	// GetDependencies returns the edges from the target this provenance is
+	// for to its direct dependencies, in the order they were recorded.
+	GetDependencies() iter.Seq[DependencyInfo]
 }
 
 // ReadProvenanceInfo deserializes a JSON-encoded [ProvenanceInfo] from r.
@@ -71,6 +78,7 @@ type provenanceInfo struct {
 	Label           label.Label
 	Type            ComponentType
 	PackageMetadata []string
+	Dependencies    []*dependencyInfo
 }
 
 /*
@@ -107,6 +115,16 @@ func (p *provenanceInfo) GetPackageMetadata() ([]supplychain.PackageMetadata, er
 	return metadata, nil
 }
 
+func (p *provenanceInfo) GetDependencies() iter.Seq[DependencyInfo] {
+	return func(yield func(DependencyInfo) bool) {
+		for _, d := range p.Dependencies {
+			if !yield(d) {
+				return
+			}
+		}
+	}
+}
+
 /*
  * JSON implementation.
  */
@@ -114,9 +132,10 @@ var _ json.Marshaler = (*provenanceInfo)(nil)
 var _ json.Unmarshaler = (*provenanceInfo)(nil)
 
 type rawProvenanceInfo struct {
-	Label           string        `json:"label"`
-	Type            ComponentType `json:"type"`
-	PackageMetadata []string      `json:"package_metadata"`
+	Label           string            `json:"label"`
+	Type            ComponentType     `json:"type"`
+	PackageMetadata []string          `json:"package_metadata"`
+	Dependencies    []*dependencyInfo `json:"dependencies"`
 }
 
 func (p *provenanceInfo) UnmarshalJSON(data []byte) error {
@@ -133,6 +152,7 @@ func (p *provenanceInfo) UnmarshalJSON(data []byte) error {
 
 	p.Type = raw.Type
 	p.PackageMetadata = raw.PackageMetadata
+	p.Dependencies = raw.Dependencies
 
 	return nil
 }
@@ -142,5 +162,6 @@ func (p *provenanceInfo) MarshalJSON() ([]byte, error) {
 		Label:           p.Label.String(),
 		Type:            p.Type,
 		PackageMetadata: p.PackageMetadata,
+		Dependencies:    p.Dependencies,
 	})
 }
