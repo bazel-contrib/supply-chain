@@ -1,7 +1,7 @@
 # Python (PyPI)
 
 Status of the facts below: `packaging` 25.0 and 26.4 wheels were downloaded from
-PyPI through the organization's Artifactory and read. `pip` and build tools were
+PyPI and read. `pip` and build tools were
 not run. Statements marked *(from memory)* were not checked.
 
 ## Where a distribution declares its license
