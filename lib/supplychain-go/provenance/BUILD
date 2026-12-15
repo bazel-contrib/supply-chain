@@ -31,9 +31,13 @@ go_test(
     srcs = [
         "dependency_info_test.go",
         "provenance_info_test.go",
+        "traverse_integration_test.go",
         "traverse_test.go",
     ],
+    data = glob(["testdata/**"]),
     embed = [":provenance"],
+    # Paths inside testdata are relative to the module root.
+    rundir = ".",
     deps = [
         "//:supplychain-go",
         "//label",

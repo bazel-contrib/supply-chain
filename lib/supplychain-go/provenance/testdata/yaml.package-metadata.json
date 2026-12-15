@@ -1,0 +1,5 @@
+{
+  "label": "@@gazelle++go_deps+in_gopkg_yaml_v3//:package_metadata",
+  "purl": "pkg:golang/gopkg.in/yaml.v3@v3.0.1",
+  "attributes": {}
+}

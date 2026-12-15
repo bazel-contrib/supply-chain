@@ -1,0 +1,15 @@
+{
+  "label": "@@//pkg/config:config",
+  "type": "library",
+  "package_metadata": [],
+  "dependencies": [
+    {
+      "type": "static_link",
+      "path": "provenance/testdata/yaml.provenance.json"
+    },
+    {
+      "type": "depends_on",
+      "path": "provenance/testdata/config_files.provenance.json"
+    }
+  ]
+}

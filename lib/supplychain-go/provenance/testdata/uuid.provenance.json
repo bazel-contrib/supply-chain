@@ -1,0 +1,8 @@
+{
+  "label": "@@gazelle++go_deps+com_github_google_uuid//:uuid",
+  "type": "library",
+  "package_metadata": [
+    "provenance/testdata/uuid.package-metadata.json"
+  ],
+  "dependencies": []
+}

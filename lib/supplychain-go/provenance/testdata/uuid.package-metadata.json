@@ -1,0 +1,5 @@
+{
+  "label": "@@gazelle++go_deps+com_github_google_uuid//:package_metadata",
+  "purl": "pkg:golang/github.com/google/uuid@v1.6.0",
+  "attributes": {}
+}

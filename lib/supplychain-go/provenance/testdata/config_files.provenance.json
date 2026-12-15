@@ -1,0 +1,6 @@
+{
+  "label": "@@//pkg/config:defaults",
+  "type": "file",
+  "package_metadata": [],
+  "dependencies": []
+}

@@ -1,0 +1,8 @@
+{
+  "label": "@@gazelle++go_deps+in_gopkg_yaml_v3//:yaml_v3",
+  "type": "library",
+  "package_metadata": [
+    "provenance/testdata/yaml.package-metadata.json"
+  ],
+  "dependencies": []
+}

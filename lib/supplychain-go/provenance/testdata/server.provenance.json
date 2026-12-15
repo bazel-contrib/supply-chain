@@ -1,0 +1,19 @@
+{
+  "label": "@@//pkg/server:server",
+  "type": "library",
+  "package_metadata": [],
+  "dependencies": [
+    {
+      "type": "static_link",
+      "path": "provenance/testdata/config.provenance.json"
+    },
+    {
+      "type": "static_link",
+      "path": "provenance/testdata/uuid.provenance.json"
+    },
+    {
+      "type": "test_dependency",
+      "path": "provenance/testdata/testify.provenance.json"
+    }
+  ]
+}
