@@ -48,8 +48,8 @@ _LOWERCASE_OPERATORS = {
     "with": "WITH",
 }
 _OPERATORS = {
-    "OR": 1,
     "AND": 2,
+    "OR": 1,
     "WITH": 3,
 }
 
@@ -125,9 +125,9 @@ def _apply(operands, op, expression):
         if "operator" in left or "operator" in right or right["or_later"] or right["ref"]:
             return _error("'WITH' requires a license on the left and an exception id on the right in '{}'".format(expression))
         operands.append({
-            "operator": "WITH",
-            "license": left,
             "exception": right["id"],
+            "license": left,
+            "operator": "WITH",
         })
         return
 
@@ -137,7 +137,7 @@ def _apply(operands, op, expression):
             children.extend(side["operands"])
         else:
             children.append(side)
-    operands.append({"operator": op, "operands": children})
+    operands.append({"operands": children, "operator": op})
 
 def try_parse_license_expression(expression):
     """Parses an SPDX license expression into a tree.

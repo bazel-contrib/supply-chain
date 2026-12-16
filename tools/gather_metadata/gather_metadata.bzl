@@ -4,6 +4,8 @@ load(
     "@package_metadata//:defs.bzl",
     "PackageAttributeInfo",
     "PackageMetadataInfo",
+    "ProvenanceInfo",
+    "package_metadata_common",
 )
 load(
     "@package_metadata//licenses/providers:license_kind_info.bzl",
@@ -21,8 +23,20 @@ load(
     "write_metadata_info",
 )
 
+_RULE_TO_COMPONENT_TYPE = {
+    "cc_binary": "application",
+    "cc_test": "application",
+    "java_binary": "application",
+    "java_test": "application",
+    "go_binary": "application",
+    "go_test": "application",
+    "py_binary": "application",
+    "py_test": "application",
+    "filegroup": "file",
+}
+
 def _gather_metadata_info_impl(target, ctx):
-    return gather_metadata_info_common(
+    outputs = gather_metadata_info_common(
         target,
         ctx,
         want_providers = [PackageAttributeInfo, PackageMetadataInfo, LicenseKindInfo],
@@ -31,6 +45,25 @@ def _gather_metadata_info_impl(target, ctx):
         filter_func = should_traverse,
         enable_intermediate_pruning = False,
     )
+
+    if ProvenanceInfo in target:
+        return outputs
+    
+    provenance_info = package_metadata_common.create_provenance_info(
+        actions = ctx.actions,
+        label = target.label,
+        type = _RULE_TO_COMPONENT_TYPE.get(ctx.rule.kind, "library"),
+        package_metadata = package_metadata_common.get_package_metadata(
+            # TODO(yannic): Add when toolchain type is defined.
+            toolchain = None,
+            label = target.label,
+            package_metadata = [m[PackageMetadataInfo] for m in getattr(ctx.rule.attr, "package_metadata" if hasattr(ctx.rule.attr, "package_metadata") else "applicable_licenses")],
+        ),
+    )
+    outputs.append(provenance_info)
+
+    return outputs
+
 
 gather_metadata_info = aspect(
     doc = """Collects metadata providers into a single TransitiveMetadataInfo provider.""",
