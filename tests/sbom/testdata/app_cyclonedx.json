@@ -1,5 +1,5 @@
 {
-  "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
+  "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
   "bomFormat": "CycloneDX",
   "components": [
     {
@@ -112,6 +112,6 @@
       ]
     }
   },
-  "specVersion": "1.6",
+  "specVersion": "1.7",
   "version": 1
 }

@@ -1,0 +1,31 @@
+load("@io_bazel_rules_go//go:def.bzl", "go_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@supply_chain_tools//sbom:cyclonedx.bzl", "cyclonedx")
+load("@supply_chain_tools//sbom:sbom.bzl", "sbom")
+
+package(default_package_metadata = ["//:package_metadata"])
+
+cc_library(
+    name = "answer",
+    srcs = ["answer.c"],
+    hdrs = ["answer.h"],
+    includes = ["."],
+)
+
+go_binary(
+    name = "app",
+    srcs = ["main.go"],
+    cdeps = [":answer"],
+    cgo = True,
+    importpath = "example.com/complex-app/cgo_check/withcgo",
+)
+
+sbom(
+    name = "sbom",
+    target = ":app",
+)
+
+cyclonedx(
+    name = "cyclonedx",
+    sbom = ":sbom",
+)

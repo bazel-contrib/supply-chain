@@ -1,175 +1,29 @@
 """Declares rule `license`."""
 
-load("//licenses/private:expression.bzl", "canonical_id", "license_expression_ids", "parse_license_expression", "try_parse_license_expression")
-load("//licenses/providers:license_exception_info.bzl", "LicenseExceptionInfo")
-load("//licenses/providers:license_expression_info.bzl", "LicenseExpressionInfo")
-load("//licenses/providers:license_kind_info.bzl", "LicenseKindInfo")
-load("//licenses/spdx:licenses.bzl", "EXCEPTIONS", "LICENSES")
-load("//providers:package_attribute_info.bzl", "PackageAttributeInfo")
+load("//licenses/private:expression.bzl", "canonical_id", "license_expression_ids", "try_parse_license_expression")
+load("//licenses/private:rules.bzl", _KIND = "KIND", "SPDX_IDS", "license_exception_rule", "license_group_rule", "license_rule")
 
 visibility("public")
 
 # The `kind` of the `PackageAttributeInfo` provided by `license` targets.
-KIND = "build.bazel.attribute.license"
-
-_SPDX_IDS = {
-    key: data["identifier"]
-    for source in [LICENSES, EXCEPTIONS]
-    for key, data in source.items()
-}
+KIND = _KIND
 
 _SPDX_PACKAGE = "//licenses/spdx"
 
-def _identifier_json(info):
-    """Returns the JSON of a license identifier, flagging non-SPDX identifiers as custom."""
-    result = {"identifier": info.identifier, "name": info.name}
-    if _SPDX_IDS.get(info.identifier.lower()) != info.identifier:
-        result["custom"] = True
-    return result
+def _allocate(used, counts, base, numbered):
+    """Returns the first unused name of `base`, `base.2`, ... and reserves it.
 
-def _children(node, key):
-    """Returns `(child, key)` pairs; keys are paths, as dicts aren't hashable."""
-    if "operands" in node:
-        return [(o, "{}.{}".format(key, i)) for i, o in enumerate(node["operands"])]
-    if node.get("operator") == "WITH":
-        return [(node["license"], key + ".w")]
-    return []
-
-def _build_graph(tree, kinds, exceptions):
-    """Converts a parsed expression into `LicenseExpressionInfo`s.
-
-    Starlark forbids recursion, so this builds bottom-up over an explicit
-    traversal.
+    With `numbered`, the names are `base.1`, `base.2`, ... instead.
     """
-    order = []
-    stack = [(tree, "r")]
+    n = counts.get(base, 0)
     for _ in range(100000):
-        if not stack:
-            break
-        item = stack.pop()
-        order.append(item)
-        stack.extend(_children(item[0], item[1]))
-
-    built = {}
-    jsons = {}
-    for node, key in reversed(order):
-        child_keys = [k for _, k in _children(node, key)]
-        children = [built[k] for k in child_keys]
-        child_jsons = [jsons[k] for k in child_keys]
-        if "operands" in node:
-            info = LicenseExpressionInfo(operator = node["operator"], operands = children)
-            jsons[key] = {"operator": node["operator"], "operands": child_jsons}
-        elif node.get("operator") == "WITH":
-            exception_id = canonical_id(node["exception"], _SPDX_IDS).lower()
-            if exception_id not in exceptions:
-                kind = kinds[exception_id]
-                fail("'{}' is not a license exception and cannot follow 'WITH'; declare it with `license_exception`".format(kind.identifier))
-            exception = exceptions[exception_id]
-            info = LicenseExpressionInfo(
-                operator = "WITH",
-                operands = children,
-                exception = exception,
-            )
-            jsons[key] = {
-                "operator": "WITH",
-                "operands": child_jsons,
-                "exception": _identifier_json(exception),
-            }
-        else:
-            kind_id = canonical_id(node["id"], _SPDX_IDS).lower()
-            if kind_id not in kinds:
-                exception = exceptions[kind_id]
-                fail("'{}' is a license exception and can only follow 'WITH'".format(exception.identifier))
-            kind = kinds[kind_id]
-            info = LicenseExpressionInfo(kind = kind, or_later = node["or_later"])
-            jsons[key] = {"kind": _identifier_json(kind)}
-            if node["or_later"]:
-                jsons[key]["or_later"] = True
-        built[key] = info
-    return built["r"], jsons["r"]
-
-def _license_impl(ctx):
-    if bool(ctx.attr.kind) == bool(ctx.attr.expression):
-        fail("exactly one of `kind` and `expression` must be set")
-
-    attribute = {
-        "label": str(ctx.label),
-    }
-    if ctx.attr.kind:
-        kind = ctx.attr.kind[LicenseKindInfo]
-        attribute["expression"] = {"kind": _identifier_json(kind)}
-        expression = LicenseExpressionInfo(kind = kind)
-    else:
-        tree = parse_license_expression(ctx.attr.expression)
-        kinds = {}
-        exceptions = {}
-        for k in ctx.attr.kinds:
-            if LicenseKindInfo in k:
-                info = k[LicenseKindInfo]
-                kinds[info.identifier.lower()] = info
-            else:
-                info = k[LicenseExceptionInfo]
-                exceptions[info.identifier.lower()] = info
-        for kind_id in license_expression_ids(tree, _SPDX_IDS):
-            if kind_id.lower() not in kinds and kind_id.lower() not in exceptions:
-                fail("no license kind for '{}' in expression '{}'; pass it in `kinds`".format(kind_id, ctx.attr.expression))
-        expression, attribute["expression"] = _build_graph(tree, kinds, exceptions)
-
-    # Deprecated: `kind` is kept for tools that predate `expression`. It is
-    # only set for a single license without `+`, which they can represent.
-    root = attribute["expression"]
-    attribute["kind"] = root["kind"] if "kind" in root and not root.get("or_later") else None
-    providers = [expression]
-    files = []
-
-    if ctx.attr.text:
-        attribute["text"] = ctx.file.text.path
-        files.append(ctx.attr.text[DefaultInfo].files)
-
-    output = ctx.actions.declare_file("{}.package-attribute.json".format(ctx.attr.name))
-    ctx.actions.write(
-        output = output,
-        content = json.encode(attribute),
-    )
-
-    return providers + [
-        DefaultInfo(
-            files = depset(
-                direct = [
-                    output,
-                ],
-            ),
-        ),
-        PackageAttributeInfo(
-            kind = KIND,
-            attributes = output,
-            files = files,
-        ),
-    ]
-
-# Documentation lives on the public `license` macro below: Stardoc renders the
-# macro, not this private rule.
-_license = rule(
-    implementation = _license_impl,
-    attrs = {
-        "expression": attr.string(),
-        "kind": attr.label(
-            providers = [
-                LicenseKindInfo,
-            ],
-        ),
-        "kinds": attr.label_list(
-            providers = [
-                [LicenseKindInfo],
-                [LicenseExceptionInfo],
-            ],
-        ),
-        "text": attr.label(
-            mandatory = False,
-            allow_single_file = True,
-        ),
-    },
-)
+        n += 1
+        candidate = base if n == 1 and not numbered else "{}.{}".format(base, n)
+        if candidate not in used:
+            counts[base] = n
+            used[candidate] = True
+            return candidate
+    fail("no free target name for '{}'".format(base))
 
 def license(
         # Disallow unnamed attributes.
@@ -179,6 +33,9 @@ def license(
         kind = None,
         expression = None,
         kinds = None,
+        texts = None,
+        exception = None,
+        or_later = False,
         text = None,
         # Common attributes (subset since this target is non-configurable).
         tags = None,
@@ -210,16 +67,56 @@ def license(
     )
     ```
 
-    A `license` target declares exactly one license kind. Since the
-    `attributes` of a `package_metadata` target are keyed by `kind`, at most one
-    `license` attribute per `package_metadata` target is meaningful; declare
-    separate `package_metadata` targets for parts of a package that are under a
-    different license. Packages available under a choice of licenses (e.g.,
-    `MIT OR Apache-2.0`) and SPDX license exceptions can be declared with
-    `expression` instead of `kind`. The parsed expression is a graph of
-    `    `LicenseKindInfo` and `LicenseExceptionInfo` providers, also exposed through the `LicenseExpressionInfo`
-    provider of the `license` target. For a single `kind`, that provider is a
-    leaf node holding the `LicenseKindInfo`.
+    A `license` target declares exactly one license kind, optionally with a
+    license `exception` (`WITH`) and `or_later` (`+`). Since the `attributes` of
+    a `package_metadata` target are keyed by `kind`, at most one `license`
+    attribute per `package_metadata` target is meaningful; declare separate
+    `package_metadata` targets for parts of a package that are under a
+    different license.
+
+    Packages available under several licenses (e.g., `MIT OR Apache-2.0`) are
+    declared by combining `license` targets with `license_conjunction`
+    (`AND`) and `license_disjunction` (`OR`), which nest as the parentheses of
+    an SPDX license expression. Each `license` and `license_exception` has the
+    text of its own license file:
+
+    ```starlark
+    license_conjunction(
+        name = "license",  # MIT AND (Apache-2.0 WITH LLVM-exception)
+        licenses = [":mit", ":apache_2_0"],
+    )
+
+    license(
+        name = "mit",
+        kind = "@package_metadata//licenses/spdx:MIT",
+        text = "LICENSE-MIT",
+    )
+
+    license(
+        name = "apache_2_0",
+        kind = "@package_metadata//licenses/spdx:Apache-2.0",
+        exception = ":llvm_exception",
+        text = "LICENSE-APACHE",
+    )
+
+    license_exception(
+        name = "llvm_exception",
+        kind = "@package_metadata//licenses/spdx:llvm-exception",
+        text = "LICENSE-LLVM-EXCEPTION",
+    )
+    ```
+
+    As a shorthand, `expression` declares the same graph from an SPDX license
+    expression, and this macro generates the targets: one `license` per
+    license of the expression, named `<name>.<identifier>` (suffixed with `+`
+    for `+`, and with `.with.<exception>` for `WITH`), one `license_exception`
+    per exception, named `<name>.<exception>`, and one `license_conjunction` or
+    `license_disjunction` per operator, named `<name>.and.<n>` or
+    `<name>.or.<n>`. The target `<name>` is the root of the graph. `texts` gives
+    the license file of each identifier. The graph of `LicenseKindInfo` and
+    `LicenseExceptionInfo` providers is exposed through the `LicenseExpressionInfo`
+    provider of the target. For a single `kind`, that provider is a leaf node
+    holding the `LicenseKindInfo`.
 
     Format: the `PackageAttributeInfo` of this rule has `kind`
     `build.bazel.attribute.license`, and its `attributes` file holds a JSON
@@ -331,8 +228,8 @@ def license(
     leaf     = { "kind": kind [, "or_later": true] }
     with     = { "operator": "WITH", "operands": [ leaf ], "exception": exception }
     compound = { "operator": "AND" / "OR", "operands": 2*node }
-    kind     = { "identifier": string, "name": string [, "custom": true] }
-    exception = { "identifier": string, "name": string [, "custom": true] }
+    kind     = { "identifier": string, "name": string [, "custom": true] [, "text": string] }
+    exception = { "identifier": string, "name": string [, "custom": true] [, "text": string] }
     ```
 
     `WITH` binds tighter than `AND`, which binds tighter than `OR`. Nested
@@ -344,8 +241,9 @@ def license(
     | `expression` | The root node of the AST of the license. Always present: a single `kind` is a leaf node, and an SPDX license `expression` is parsed into a tree. A node is either a leaf `{"kind": {"identifier", "name", "custom"}, "or_later"}` or `{"operator": "AND" or "OR" or "WITH", "operands": [...], "exception"}` (`exception`, a `{"identifier", "name", "custom"}` kind, only for `WITH`). |
     | `*.kind.identifier` | The `identifier` of a `license_kind`, in its canonical spelling for SPDX identifiers. |
     | `*.kind.name` | The `full_name` of a `license_kind`. |
-    | `*.exception.identifier` | The `identifier` of a `license_exception`, in its canonical spelling for SPDX identifiers. |
-    | `*.exception.name` | The `full_name` of a `license_exception`. |
+    | `*.exception.identifier` | The `identifier` of a `license_exception_kind`, in its canonical spelling for SPDX identifiers. |
+    | `*.exception.name` | The `full_name` of a `license_exception_kind`. |
+    | `*.kind.text`, `*.exception.text` | The path of the license file of this identifier, relative to the execution root, the `text` of its `license` or `license_exception`, or its entry in `texts`. Absent if the identifier has none, in which case tools fall back to the top-level `text`: SPDX reports it for each such identifier, CycloneDX only when another identifier has a text of its own. A `license` that is the root of the attribute has its text in the top-level `text` instead, unless the declaration has both a `text` and a `texts` entry for it: then the entry stays on the license. A `text` on a `license_conjunction` or `license_disjunction` used by another group is the text of its identifiers that have none. |
     | `*.kind.custom` | `true` if the identifier is not on the SPDX license list. Absent otherwise. |
     | `*.or_later` | `true` on a leaf that was followed by `+` in the `expression` (e.g., `GPL-3.0+`), meaning that the license or any later version applies. Absent otherwise. |
     | `kind` | Deprecated, for tools that predate `expression`. The `{"identifier", "name"}` kind when the license is a single license without `+`, otherwise `null`. Tools should read `expression` instead. |
@@ -355,7 +253,8 @@ def license(
     Args:
       name: A unique name for this target.
       kind: The kind of license this license is classified as. Exactly one of
-        `kind` and `expression` is required.
+        `kind` and `expression` is required (a `license_conjunction` or
+        `license_disjunction` declares several).
 
         This is typically a `license_kind` target. Targets for all SPDX
         licenses are predeclared in `@package_metadata//licenses/spdx`.
@@ -367,11 +266,24 @@ def license(
         the operators `AND`, `OR` and `WITH` are all upper case or all lower case. A trailing `+`
         (e.g., `GPL-3.0+`) is kept as a flag on the license, not resolved to
         another identifier.
-      kinds: Additional `license_kind` and `license_exception` targets
+      kinds: EXPERIMENTAL: this attribute may change or be removed without
+        notice.
+
+        Additional `license_kind` and `license_exception_kind` targets
         referenced by `expression`. Custom licenses (`LicenseRef-...`) require
         a `license_kind`; custom exceptions (`AdditionRef-...`) require a
-        `license_exception`. SPDX identifiers are resolved automatically from
+        `license_exception_kind`. SPDX identifiers are resolved automatically from
         `@package_metadata//licenses/spdx`.
+      texts: EXPERIMENTAL: this attribute may change or be removed without
+        notice.
+
+        A dictionary from an identifier of `expression` (a license or an
+        exception) to the license file of that identifier. Requires
+        `expression`; use `text` for a single `kind`. Identifiers are matched
+        case-insensitively, and an entry applies to every spelling of the
+        identifier in the expression. An entry for an identifier that is not in
+        the expression fails the build. Identifiers without an entry fall back
+        to `text`.
       text: The [File](https://bazel.build/rules/lib/builtins/File) with the
         text of the license.
 
@@ -382,30 +294,125 @@ def license(
       visibility: The visibility of this target.
     """
 
-    if expression:
-        # Every SPDX identifier resolves to its predeclared license target;
-        # `kinds` supplies custom `LicenseRef-` and `AdditionRef-` identifiers.
-        # Labels given as strings are resolved before being compared.
-        # A malformed expression is reported when the rule is analyzed.
-        extra = {native.package_relative_label(k): True for k in (kinds or [])}
-        parsed = try_parse_license_expression(expression)
-        predeclared = [] if "error" in parsed else [
-            Label(_SPDX_PACKAGE + ":" + i.lower())
-            for i in license_expression_ids(parsed, _SPDX_IDS)
-            if _SPDX_IDS.get(i.lower()) == i
-        ]
-        kinds = list(kinds or []) + [k for k in predeclared if k not in extra]
+    if texts and not expression:
+        fail("`texts` requires an `expression`; use `text` for a single `kind`")
+    parsed = try_parse_license_expression(expression) if expression else None
+    if not expression or kind or "error" in parsed:
+        # A single license; or something the rule reports when it is
+        # analyzed: both `kind` and `expression`, or a malformed expression.
+        license_rule(
+            name = name,
+            kind = kind,
+            expression = expression,
+            kinds = kinds,
+            exception = exception,
+            or_later = or_later,
+            text = text,
+            tags = tags,
+            visibility = visibility,
+            applicable_licenses = [],
+        )
+        return
+    if exception or or_later:
+        fail("`exception` and `or_later` apply to a `kind`; an `expression` writes `WITH` and `+` itself")
 
-    _license(
-        # `_license` attributes.
-        name = name,
-        kind = kind,
-        expression = expression,
-        kinds = kinds,
-        text = text,
+    # Every SPDX identifier resolves to its predeclared target; `kinds`
+    # supplies custom `LicenseRef-` and `AdditionRef-` identifiers. Labels
+    # given as strings are resolved before being compared.
+    extra = {native.package_relative_label(k): True for k in (kinds or [])}
+    ids = license_expression_ids(parsed, SPDX_IDS)
+    predeclared = [
+        Label(_SPDX_PACKAGE + ":" + i.lower())
+        for i in ids
+        if SPDX_IDS.get(i.lower()) == i
+    ]
+    all_kinds = list(kinds or []) + [k for k in predeclared if k not in extra]
 
-        # Common attributes.
-        tags = tags,
-        visibility = visibility,
-        applicable_licenses = [],
-    )
+    id_texts = {}
+    for key, label in (texts or {}).items():
+        matches = [i for i in ids if i.lower() == canonical_id(key, SPDX_IDS).lower()]
+        if not matches:
+            fail("`texts` has an entry for '{}', which is not in the expression '{}'; it has {}".format(key, expression, ", ".join(ids)))
+
+        # A custom identifier can appear in several spellings, all of them the
+        # same license.
+        for match in matches:
+            id_texts[match] = label
+
+    # The nodes of the expression, in order of appearance. Starlark forbids
+    # recursion, so this is an explicit traversal.
+    order = []
+    stack = [(parsed, "r")]
+    for _ in range(100000):
+        if not stack:
+            break
+        node, key = stack.pop()
+        order.append((node, key))
+        for i, operand in enumerate(node.get("operands", [])):
+            stack.append((operand, "{}.{}".format(key, i)))
+
+    # Name the targets after what they hold. A generated name never repeats
+    # another one, whatever the identifiers look like: `LicenseRef-x.2` is a
+    # valid identifier and also the name of the second `LicenseRef-x`.
+    names = {}
+    used = {name: True}
+    counts = {}
+    for node, key in order:
+        if key == "r":
+            names[key] = name
+            continue
+        if "operands" in node:
+            names[key] = _allocate(used, counts, "{}.{}".format(name, node["operator"].lower()), True)
+            continue
+        leaf = node["license"] if node.get("operator") == "WITH" else node
+        base = "{}.{}{}".format(name, canonical_id(leaf["id"], SPDX_IDS), "+" if leaf["or_later"] else "")
+        if node.get("operator") == "WITH":
+            base += ".with." + canonical_id(node["exception"], SPDX_IDS)
+            used["{}.{}".format(name, canonical_id(node["exception"], SPDX_IDS))] = True
+        names[key] = _allocate(used, counts, base, False)
+
+    common = {"tags": tags, "visibility": visibility, "applicable_licenses": []}
+    exceptions = {}
+    for node, key in order:
+        is_root = key == "r"
+        if "operands" in node:
+            license_group_rule(
+                name = names[key],
+                operator = node["operator"],
+                licenses = [":" + names["{}.{}".format(key, i)] for i in range(len(node["operands"]))],
+                text = text if is_root else None,
+                **common
+            )
+            continue
+
+        exception_target = None
+        leaf = node
+        if node.get("operator") == "WITH":
+            leaf = node["license"]
+            exception_id = canonical_id(node["exception"], SPDX_IDS)
+            exception_target = "{}.{}".format(name, exception_id)
+            if exception_id not in exceptions:
+                exceptions[exception_id] = True
+                license_exception_rule(
+                    name = exception_target,
+                    identifier = exception_id,
+                    kinds = all_kinds,
+                    text = id_texts.get(exception_id),
+                    **common
+                )
+        license_id = canonical_id(leaf["id"], SPDX_IDS)
+
+        # The license file of a root license is also the one of the package. When
+        # the identifier has a file of its own, `text` stays the fallback of the
+        # package, for the identifiers (an exception, for one) without a file.
+        own_text = id_texts.get(license_id)
+        license_rule(
+            name = names[key],
+            identifier = license_id,
+            kinds = all_kinds,
+            or_later = leaf["or_later"],
+            exception = ":" + exception_target if exception_target else None,
+            text = own_text or (text if is_root else None),
+            fallback_text = text if is_root and own_text else None,
+            **common
+        )

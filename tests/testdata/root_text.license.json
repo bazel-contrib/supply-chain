@@ -1,0 +1,23 @@
+{
+  "expression": {
+    "exception": {
+      "custom": true,
+      "identifier": "AdditionRef-acme-linking",
+      "name": "ACME linking exception"
+    },
+    "operands": [
+      {
+        "kind": {
+          "custom": true,
+          "identifier": "LicenseRef-acme",
+          "name": "ACME License",
+          "text": "testdata/LICENSE-ACME"
+        }
+      }
+    ],
+    "operator": "WITH"
+  },
+  "kind": null,
+  "label": "@@//:root_text_license",
+  "text": "testdata/LICENSE-NOACME"
+}

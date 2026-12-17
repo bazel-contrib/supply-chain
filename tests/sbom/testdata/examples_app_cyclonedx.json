@@ -1,5 +1,5 @@
 {
-  "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
+  "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
   "bomFormat": "CycloneDX",
   "components": [
     {
@@ -54,7 +54,16 @@
       "bom-ref": "pkg:generic/dual_custom@0.3.0",
       "licenses": [
         {
-          "expression": "MIT OR LicenseRef-acme-commercial"
+          "expression": "MIT OR LicenseRef-acme-commercial",
+          "expressionDetails": [
+            {
+              "licenseIdentifier": "LicenseRef-acme-commercial",
+              "text": {
+                "content": "ACME Commercial License (sample)\n\nThis is a placeholder text for the custom license LicenseRef-acme-commercial,\nused by the examples in this repository. A real organization would put the full\ntext of its commercial license here.\n",
+                "contentType": "text/plain"
+              }
+            }
+          ]
         }
       ],
       "name": "dual_custom",
@@ -81,7 +90,11 @@
       "licenses": [
         {
           "license": {
-            "name": "ACME Commercial License"
+            "name": "ACME Commercial License",
+            "text": {
+              "content": "Placeholder license text for the fictional `acme_sdk` test package.\n",
+              "contentType": "text/plain"
+            }
           }
         }
       ],
@@ -171,6 +184,6 @@
       ]
     }
   },
-  "specVersion": "1.6",
+  "specVersion": "1.7",
   "version": 1
 }

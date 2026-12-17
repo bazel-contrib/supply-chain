@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 )
 
@@ -61,6 +62,9 @@ type LicenseKind struct {
 	Name       string `json:"name"`
 	// Custom is set by the rule if the identifier is not on the SPDX list.
 	Custom bool `json:"custom,omitempty"`
+	// Text is the path of the license file of this identifier, set by the
+	// rule when the identifier has an entry in `texts`.
+	Text string `json:"text,omitempty"`
 }
 
 // IsCustom returns whether the kind is not part of the SPDX license list.
@@ -157,6 +161,39 @@ type LicenseAttribute struct {
 	Expression *LicenseExpression `json:"expression"`
 	Label      string             `json:"label"`
 	Text       string             `json:"text,omitempty"`
+}
+
+// Texts returns the content of the license file of every license and exception
+// of the expression, by identifier. An identifier with a license file of its
+// own uses it, the others use the license file of the whole attribute, if any.
+func (a *LicenseAttribute) Texts() (map[string]string, error) {
+	texts := make(map[string]string)
+	contents := make(map[string]string)
+	for _, kind := range a.Expression.Kinds() {
+		path := kind.Text
+		if path == "" {
+			path = a.Text
+		}
+		if path == "" {
+			continue
+		}
+		content, ok := contents[path]
+		if !ok {
+			b, err := os.ReadFile(path)
+			if err != nil {
+				return nil, err
+			}
+			content = string(b)
+			contents[path] = content
+		}
+		texts[kind.Identifier] = content
+	}
+	return texts, nil
+}
+
+// HasOwnText returns whether the kind has a license file of its own.
+func (k LicenseKind) HasOwnText() bool {
+	return k.Text != ""
 }
 
 // Root returns the root node of the license expression.

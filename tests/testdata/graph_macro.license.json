@@ -1,0 +1,64 @@
+{
+  "expression": {
+    "operands": [
+      {
+        "exception": {
+          "identifier": "LLVM-exception",
+          "name": "LLVM Exception",
+          "text": "testdata/EXCEPTION-LLVM"
+        },
+        "operands": [
+          {
+            "kind": {
+              "identifier": "MIT",
+              "name": "MIT License",
+              "text": "testdata/LICENSE-MIT"
+            }
+          }
+        ],
+        "operator": "WITH"
+      },
+      {
+        "operands": [
+          {
+            "kind": {
+              "identifier": "Apache-2.0",
+              "name": "Apache License 2.0"
+            }
+          },
+          {
+            "exception": {
+              "custom": true,
+              "identifier": "AdditionRef-acme-linking",
+              "name": "ACME linking exception",
+              "text": "testdata/EXCEPTION-ACME-LINKING"
+            },
+            "operands": [
+              {
+                "kind": {
+                  "custom": true,
+                  "identifier": "LicenseRef-acme",
+                  "name": "ACME License",
+                  "text": "testdata/LICENSE-ACME"
+                }
+              }
+            ],
+            "operator": "WITH"
+          },
+          {
+            "kind": {
+              "custom": true,
+              "identifier": "LicenseRef-noacme",
+              "name": "No-ACME License",
+              "text": "testdata/LICENSE-NOACME"
+            }
+          }
+        ],
+        "operator": "OR"
+      }
+    ],
+    "operator": "AND"
+  },
+  "kind": null,
+  "label": "@@//:graph_macro_license"
+}

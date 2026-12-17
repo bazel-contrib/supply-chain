@@ -1,0 +1,197 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "expandedlicensing_additionText": "ACME linking exception text\n",
+      "name": "ACME linking exception",
+      "spdxId": "SPDXRef:AdditionRef-acme-linking",
+      "type": "expandedlicensing_CustomLicenseAddition"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "expandedlicensing_member": [
+        "SPDXRef:WithAdditionOperator-1",
+        "SPDXRef:DisjunctiveLicenseSet-1"
+      ],
+      "spdxId": "SPDXRef:ConjunctiveLicenseSet-1",
+      "type": "expandedlicensing_ConjunctiveLicenseSet"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "expandedlicensing_member": [
+        "https://spdx.org/licenses/Apache-2.0",
+        "SPDXRef:WithAdditionOperator-2",
+        "SPDXRef:LicenseRef-noacme"
+      ],
+      "spdxId": "SPDXRef:DisjunctiveLicenseSet-1",
+      "type": "expandedlicensing_DisjunctiveLicenseSet"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "ACME License",
+      "simplelicensing_licenseText": "ACME license text\n",
+      "spdxId": "SPDXRef:LicenseRef-acme",
+      "type": "expandedlicensing_CustomLicense"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "No-ACME License",
+      "simplelicensing_licenseText": "No-ACME license text\n",
+      "spdxId": "SPDXRef:LicenseRef-noacme",
+      "type": "expandedlicensing_CustomLicense"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "Bazel Supply Chain Tools SPDX generator",
+      "spdxId": "SPDXRef:SoftwareAgent-1",
+      "type": "SoftwareAgent"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "Bazel Supply Chain Tools SPDX generator",
+      "spdxId": "SPDXRef:Tool-1",
+      "type": "Tool"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "expandedlicensing_subjectAddition": "https://spdx.org/licenses/LLVM-exception",
+      "expandedlicensing_subjectExtendableLicense": "https://spdx.org/licenses/MIT",
+      "spdxId": "SPDXRef:WithAdditionOperator-1",
+      "type": "expandedlicensing_WithAdditionOperator"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "expandedlicensing_subjectAddition": "SPDXRef:AdditionRef-acme-linking",
+      "expandedlicensing_subjectExtendableLicense": "SPDXRef:LicenseRef-acme",
+      "spdxId": "SPDXRef:WithAdditionOperator-2",
+      "type": "expandedlicensing_WithAdditionOperator"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "app",
+      "software_packageUrl": "pkg:generic/app@1.0.0",
+      "software_packageVersion": "1.0.0",
+      "spdxId": "SPDXRef:dep-0",
+      "type": "software_Package"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "graph",
+      "software_packageUrl": "pkg:generic/graph@1.0.0",
+      "software_packageVersion": "1.0.0",
+      "spdxId": "SPDXRef:dep-1",
+      "type": "software_Package"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "from": "SPDXRef:dep-0",
+      "relationshipType": "dependsOn",
+      "spdxId": "SPDXRef:rel-0",
+      "to": [
+        "SPDXRef:dep-1"
+      ],
+      "type": "Relationship"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "from": "SPDXRef:dep-1",
+      "relationshipType": "hasDeclaredLicense",
+      "spdxId": "SPDXRef:rel-1",
+      "to": [
+        "SPDXRef:ConjunctiveLicenseSet-1"
+      ],
+      "type": "Relationship"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "element": [
+        "SPDXRef:AdditionRef-acme-linking",
+        "SPDXRef:ConjunctiveLicenseSet-1",
+        "SPDXRef:DisjunctiveLicenseSet-1",
+        "SPDXRef:LicenseRef-acme",
+        "SPDXRef:LicenseRef-noacme",
+        "SPDXRef:SoftwareAgent-1",
+        "SPDXRef:Tool-1",
+        "SPDXRef:WithAdditionOperator-1",
+        "SPDXRef:WithAdditionOperator-2",
+        "SPDXRef:dep-0",
+        "SPDXRef:dep-1",
+        "SPDXRef:rel-0",
+        "SPDXRef:rel-1",
+        "https://spdx.org/licenses/Apache-2.0",
+        "https://spdx.org/licenses/LLVM-exception",
+        "https://spdx.org/licenses/MIT"
+      ],
+      "rootElement": [
+        "SPDXRef:dep-0"
+      ],
+      "software_sbomType": [
+        "build"
+      ],
+      "spdxId": "SPDXRef:sbom",
+      "type": "software_Sbom"
+    },
+    {
+      "@id": "_:CreationInfo-1",
+      "created": "1970-01-01T00:00:00Z",
+      "createdBy": [
+        "SPDXRef:SoftwareAgent-1"
+      ],
+      "createdUsing": [
+        "SPDXRef:Tool-1"
+      ],
+      "specVersion": "3.0.1",
+      "type": "CreationInfo"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "Apache-2.0",
+      "simplelicensing_licenseText": "NOASSERTION",
+      "spdxId": "https://spdx.org/licenses/Apache-2.0",
+      "type": "expandedlicensing_ListedLicense"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "CC0-1.0",
+      "simplelicensing_licenseText": "NOASSERTION",
+      "spdxId": "https://spdx.org/licenses/CC0-1.0",
+      "type": "expandedlicensing_ListedLicense"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "expandedlicensing_additionText": "",
+      "name": "LLVM-exception",
+      "spdxId": "https://spdx.org/licenses/LLVM-exception",
+      "type": "expandedlicensing_ListedLicenseException"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "MIT",
+      "simplelicensing_licenseText": "NOASSERTION",
+      "spdxId": "https://spdx.org/licenses/MIT",
+      "type": "expandedlicensing_ListedLicense"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "dataLicense": "https://spdx.org/licenses/CC0-1.0",
+      "name": "app",
+      "namespaceMap": [
+        {
+          "namespace": "https://spdx.org/spdxdocs/pkg:generic%2Fapp@1.0.0#",
+          "prefix": "SPDXRef",
+          "type": "NamespaceMap"
+        }
+      ],
+      "profileConformance": [
+        "core",
+        "software"
+      ],
+      "rootElement": [
+        "SPDXRef:sbom"
+      ],
+      "spdxId": "https://spdx.org/spdxdocs/pkg:generic%2Fapp@1.0.0",
+      "type": "SpdxDocument"
+    }
+  ]
+}

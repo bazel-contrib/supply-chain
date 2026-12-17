@@ -22,11 +22,11 @@ _license_exception_test = analysistest.make(
 )
 
 def license_exception_test(name, exception, identifier, exception_name, deprecation = ""):
-    """Tests the provider fields of a `license_exception` target.
+    """Tests the provider fields of a `license_exception_kind` target.
 
     Args:
       name: name of the test.
-      exception: the `license_exception` target.
+      exception: the `license_exception_kind` target.
       identifier: expected identifier.
       exception_name: expected human-readable name.
       deprecation: expected deprecation message, or the empty string if none.

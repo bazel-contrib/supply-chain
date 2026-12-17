@@ -1,0 +1,21 @@
+load("@io_bazel_rules_go//go:def.bzl", "go_binary")
+load("@supply_chain_tools//sbom:cyclonedx.bzl", "cyclonedx")
+load("@supply_chain_tools//sbom:sbom.bzl", "sbom")
+
+package(default_package_metadata = ["//:package_metadata"])
+
+go_binary(
+    name = "app",
+    srcs = ["main.go"],
+    importpath = "example.com/complex-app/cgo_check/plain",
+)
+
+sbom(
+    name = "sbom",
+    target = ":app",
+)
+
+cyclonedx(
+    name = "cyclonedx",
+    sbom = ":sbom",
+)

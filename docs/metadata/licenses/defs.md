@@ -9,7 +9,7 @@ Public API of `@package_metadata//licenses`.
 <pre>
 load("@package_metadata//licenses:defs.bzl", "LicenseExceptionInfo")
 
-LicenseExceptionInfo(<a href="#LicenseExceptionInfo-identifier">identifier</a>, <a href="#LicenseExceptionInfo-name">name</a>, *, <a href="#LicenseExceptionInfo-deprecation">deprecation</a>)
+LicenseExceptionInfo(<a href="#LicenseExceptionInfo-identifier">identifier</a>, <a href="#LicenseExceptionInfo-name">name</a>, *, <a href="#LicenseExceptionInfo-deprecation">deprecation</a>, <a href="#LicenseExceptionInfo-text">text</a>)
 </pre>
 
 Provides information to identify a license exception.
@@ -21,6 +21,7 @@ Provides information to identify a license exception.
 | <a id="LicenseExceptionInfo-identifier"></a>identifier | A [string](https://bazel.build/rules/lib/core/string) uniquely identifying the license exception (e.g., `Classpath-exception-2.0`). | none |
 | <a id="LicenseExceptionInfo-name"></a>name | A [string](https://bazel.build/rules/lib/core/string) containing the (human readable) name of the license exception. | none |
 | <a id="LicenseExceptionInfo-deprecation"></a>deprecation | An optional [string](https://bazel.build/rules/lib/core/string) explaining why the license exception is deprecated. | `None` |
+| <a id="LicenseExceptionInfo-text"></a>text | The [File](https://bazel.build/rules/lib/builtins/File) with the text of the license exception, or `None` if it has none of its own (a `license_exception_kind`). | `None` |
 
 
 <a id="LicenseExpressionInfo"></a>
@@ -30,7 +31,7 @@ Provides information to identify a license exception.
 <pre>
 load("@package_metadata//licenses:defs.bzl", "LicenseExpressionInfo")
 
-LicenseExpressionInfo(*, <a href="#LicenseExpressionInfo-operator">operator</a>, <a href="#LicenseExpressionInfo-operands">operands</a>, <a href="#LicenseExpressionInfo-kind">kind</a>, <a href="#LicenseExpressionInfo-or_later">or_later</a>, <a href="#LicenseExpressionInfo-exception">exception</a>)
+LicenseExpressionInfo(*, <a href="#LicenseExpressionInfo-operator">operator</a>, <a href="#LicenseExpressionInfo-operands">operands</a>, <a href="#LicenseExpressionInfo-kind">kind</a>, <a href="#LicenseExpressionInfo-or_later">or_later</a>, <a href="#LicenseExpressionInfo-exception">exception</a>, <a href="#LicenseExpressionInfo-text">text</a>)
 </pre>
 
 A node in the graph of a parsed
@@ -47,7 +48,8 @@ Leaf nodes reference a `LicenseKindInfo`; inner nodes combine other nodes with
 | <a id="LicenseExpressionInfo-operands"></a>operands | A [list](https://bazel.build/rules/lib/core/list) of `LicenseExpressionInfo`: at least two for `AND`/`OR`, exactly one (the licensed leaf) for `WITH`, empty for a leaf node. | `[]` |
 | <a id="LicenseExpressionInfo-kind"></a>kind | The `LicenseKindInfo` of a leaf node, otherwise `None`. | `None` |
 | <a id="LicenseExpressionInfo-or_later"></a>or_later | For a leaf node, a [bool](https://bazel.build/rules/lib/core/bool) indicating that the license was followed by `+` in the expression (e.g., `GPL-3.0+`), meaning that the license or any later version applies. `kind` is the license as written, not a resolved `-or-later` identifier. | `False` |
-| <a id="LicenseExpressionInfo-exception"></a>exception | For `WITH` nodes, the `LicenseExceptionInfo` of the license exception (e.g., `Classpath-exception-2.0`); otherwise `None`. | `None` |
+| <a id="LicenseExpressionInfo-exception"></a>exception | For `WITH` nodes, the `LicenseExceptionInfo` of the license exception (e.g., `Classpath-exception-2.0`); otherwise `None`. Its `text` is the license file of the exception, if it has one. | `None` |
+| <a id="LicenseExpressionInfo-text"></a>text | For a leaf node, the [File](https://bazel.build/rules/lib/builtins/File) with the text of its license, or `None` if it has no license file of its own. | `None` |
 
 
 <a id="LicenseKindInfo"></a>
@@ -78,7 +80,7 @@ Provides information to identify a license.
 <pre>
 load("@package_metadata//licenses:defs.bzl", "license")
 
-license(*, <a href="#license-name">name</a>, <a href="#license-kind">kind</a>, <a href="#license-expression">expression</a>, <a href="#license-kinds">kinds</a>, <a href="#license-text">text</a>, <a href="#license-tags">tags</a>, <a href="#license-visibility">visibility</a>)
+license(*, <a href="#license-name">name</a>, <a href="#license-kind">kind</a>, <a href="#license-expression">expression</a>, <a href="#license-kinds">kinds</a>, <a href="#license-texts">texts</a>, <a href="#license-exception">exception</a>, <a href="#license-or_later">or_later</a>, <a href="#license-text">text</a>, <a href="#license-tags">tags</a>, <a href="#license-visibility">visibility</a>)
 </pre>
 
 Rule for declaring the license of a package or target.
@@ -108,16 +110,56 @@ license(
 )
 ```
 
-A `license` target declares exactly one license kind. Since the
-`attributes` of a `package_metadata` target are keyed by `kind`, at most one
-`license` attribute per `package_metadata` target is meaningful; declare
-separate `package_metadata` targets for parts of a package that are under a
-different license. Packages available under a choice of licenses (e.g.,
-`MIT OR Apache-2.0`) and SPDX license exceptions can be declared with
-`expression` instead of `kind`. The parsed expression is a graph of
-`    `LicenseKindInfo` and `LicenseExceptionInfo` providers, also exposed through the `LicenseExpressionInfo`
-provider of the `license` target. For a single `kind`, that provider is a
-leaf node holding the `LicenseKindInfo`.
+A `license` target declares exactly one license kind, optionally with a
+license `exception` (`WITH`) and `or_later` (`+`). Since the `attributes` of
+a `package_metadata` target are keyed by `kind`, at most one `license`
+attribute per `package_metadata` target is meaningful; declare separate
+`package_metadata` targets for parts of a package that are under a
+different license.
+
+Packages available under several licenses (e.g., `MIT OR Apache-2.0`) are
+declared by combining `license` targets with `license_conjunction`
+(`AND`) and `license_disjunction` (`OR`), which nest as the parentheses of
+an SPDX license expression. Each `license` and `license_exception` has the
+text of its own license file:
+
+```starlark
+license_conjunction(
+    name = "license",  # MIT AND (Apache-2.0 WITH LLVM-exception)
+    licenses = [":mit", ":apache_2_0"],
+)
+
+license(
+    name = "mit",
+    kind = "@package_metadata//licenses/spdx:MIT",
+    text = "LICENSE-MIT",
+)
+
+license(
+    name = "apache_2_0",
+    kind = "@package_metadata//licenses/spdx:Apache-2.0",
+    exception = ":llvm_exception",
+    text = "LICENSE-APACHE",
+)
+
+license_exception(
+    name = "llvm_exception",
+    kind = "@package_metadata//licenses/spdx:llvm-exception",
+    text = "LICENSE-LLVM-EXCEPTION",
+)
+```
+
+As a shorthand, `expression` declares the same graph from an SPDX license
+expression, and this macro generates the targets: one `license` per
+license of the expression, named `<name>.<identifier>` (suffixed with `+`
+for `+`, and with `.with.<exception>` for `WITH`), one `license_exception`
+per exception, named `<name>.<exception>`, and one `license_conjunction` or
+`license_disjunction` per operator, named `<name>.and.<n>` or
+`<name>.or.<n>`. The target `<name>` is the root of the graph. `texts` gives
+the license file of each identifier. The graph of `LicenseKindInfo` and
+`LicenseExceptionInfo` providers is exposed through the `LicenseExpressionInfo`
+provider of the target. For a single `kind`, that provider is a leaf node
+holding the `LicenseKindInfo`.
 
 Format: the `PackageAttributeInfo` of this rule has `kind`
 `build.bazel.attribute.license`, and its `attributes` file holds a JSON
@@ -229,8 +271,8 @@ node     = leaf / with / compound
 leaf     = { "kind": kind [, "or_later": true] }
 with     = { "operator": "WITH", "operands": [ leaf ], "exception": exception }
 compound = { "operator": "AND" / "OR", "operands": 2*node }
-kind     = { "identifier": string, "name": string [, "custom": true] }
-exception = { "identifier": string, "name": string [, "custom": true] }
+kind     = { "identifier": string, "name": string [, "custom": true] [, "text": string] }
+exception = { "identifier": string, "name": string [, "custom": true] [, "text": string] }
 ```
 
 `WITH` binds tighter than `AND`, which binds tighter than `OR`. Nested
@@ -242,8 +284,9 @@ operands, and operands are not de-duplicated.
 | `expression` | The root node of the AST of the license. Always present: a single `kind` is a leaf node, and an SPDX license `expression` is parsed into a tree. A node is either a leaf `{"kind": {"identifier", "name", "custom"}, "or_later"}` or `{"operator": "AND" or "OR" or "WITH", "operands": [...], "exception"}` (`exception`, a `{"identifier", "name", "custom"}` kind, only for `WITH`). |
 | `*.kind.identifier` | The `identifier` of a `license_kind`, in its canonical spelling for SPDX identifiers. |
 | `*.kind.name` | The `full_name` of a `license_kind`. |
-| `*.exception.identifier` | The `identifier` of a `license_exception`, in its canonical spelling for SPDX identifiers. |
-| `*.exception.name` | The `full_name` of a `license_exception`. |
+| `*.exception.identifier` | The `identifier` of a `license_exception_kind`, in its canonical spelling for SPDX identifiers. |
+| `*.exception.name` | The `full_name` of a `license_exception_kind`. |
+| `*.kind.text`, `*.exception.text` | The path of the license file of this identifier, relative to the execution root, the `text` of its `license` or `license_exception`, or its entry in `texts`. Absent if the identifier has none, in which case tools fall back to the top-level `text`: SPDX reports it for each such identifier, CycloneDX only when another identifier has a text of its own. A `license` that is the root of the attribute has its text in the top-level `text` instead, unless the declaration has both a `text` and a `texts` entry for it: then the entry stays on the license. A `text` on a `license_conjunction` or `license_disjunction` used by another group is the text of its identifiers that have none. |
 | `*.kind.custom` | `true` if the identifier is not on the SPDX license list. Absent otherwise. |
 | `*.or_later` | `true` on a leaf that was followed by `+` in the `expression` (e.g., `GPL-3.0+`), meaning that the license or any later version applies. Absent otherwise. |
 | `kind` | Deprecated, for tools that predate `expression`. The `{"identifier", "name"}` kind when the license is a single license without `+`, otherwise `null`. Tools should read `expression` instead. |
@@ -257,12 +300,135 @@ operands, and operands are not de-duplicated.
 | Name  | Description | Default Value |
 | :------------- | :------------- | :------------- |
 | <a id="license-name"></a>name |  A unique name for this target.   |  none |
-| <a id="license-kind"></a>kind |  The kind of license this license is classified as. Exactly one of `kind` and `expression` is required.<br><br>This is typically a `license_kind` target. Targets for all SPDX licenses are predeclared in `@package_metadata//licenses/spdx`.   |  `None` |
+| <a id="license-kind"></a>kind |  The kind of license this license is classified as. Exactly one of `kind` and `expression` is required (a `license_conjunction` or `license_disjunction` declares several).<br><br>This is typically a `license_kind` target. Targets for all SPDX licenses are predeclared in `@package_metadata//licenses/spdx`.   |  `None` |
 | <a id="license-expression"></a>expression |  An [SPDX license expression](https://spdx.github.io/spdx-spec/v3.0.1/annexes/spdx-license-expressions/) (e.g., `MIT OR (Apache-2.0 AND BSD-3-Clause)`, `GPL-2.0-only WITH Classpath-exception-2.0`). Parsed at analysis time; malformed expressions fail the build. Standard SPDX identifiers are matched case-insensitively and reported with their canonical spelling, while the operators `AND`, `OR` and `WITH` are all upper case or all lower case. A trailing `+` (e.g., `GPL-3.0+`) is kept as a flag on the license, not resolved to another identifier.   |  `None` |
-| <a id="license-kinds"></a>kinds |  Additional `license_kind` and `license_exception` targets referenced by `expression`. Custom licenses (`LicenseRef-...`) require a `license_kind`; custom exceptions (`AdditionRef-...`) require a `license_exception`. SPDX identifiers are resolved automatically from `@package_metadata//licenses/spdx`.   |  `None` |
+| <a id="license-kinds"></a>kinds |  EXPERIMENTAL: this attribute may change or be removed without notice.<br><br>Additional `license_kind` and `license_exception_kind` targets referenced by `expression`. Custom licenses (`LicenseRef-...`) require a `license_kind`; custom exceptions (`AdditionRef-...`) require a `license_exception_kind`. SPDX identifiers are resolved automatically from `@package_metadata//licenses/spdx`.   |  `None` |
+| <a id="license-texts"></a>texts |  EXPERIMENTAL: this attribute may change or be removed without notice.<br><br>A dictionary from an identifier of `expression` (a license or an exception) to the license file of that identifier. Requires `expression`; use `text` for a single `kind`. Identifiers are matched case-insensitively, and an entry applies to every spelling of the identifier in the expression. An entry for an identifier that is not in the expression fails the build. Identifiers without an entry fall back to `text`.   |  `None` |
+| <a id="license-exception"></a>exception |  <p align="center"> - </p>   |  `None` |
+| <a id="license-or_later"></a>or_later |  <p align="center"> - </p>   |  `False` |
 | <a id="license-text"></a>text |  The [File](https://bazel.build/rules/lib/builtins/File) with the text of the license.<br><br>This is typically the `LICENSE` or `COPYING` file of the package. It is propagated to consumers so that it can be shipped alongside built artifacts.   |  `None` |
 | <a id="license-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
 | <a id="license-visibility"></a>visibility |  The visibility of this target.   |  `None` |
+
+
+<a id="license_conjunction"></a>
+
+## license_conjunction
+
+<pre>
+load("@package_metadata//licenses:defs.bzl", "license_conjunction")
+
+license_conjunction(*, <a href="#license_conjunction-name">name</a>, <a href="#license_conjunction-licenses">licenses</a>, <a href="#license_conjunction-text">text</a>, <a href="#license_conjunction-tags">tags</a>, <a href="#license_conjunction-visibility">visibility</a>)
+</pre>
+
+Rule for combining licenses all of which apply (`AND`).
+
+The `licenses` are `license` targets or other `license_conjunction` and
+`license_disjunction` targets, which nest as the parentheses of an SPDX
+license expression. Each `license` has the text of its own license file.
+Like a `license`, this target is typically passed to the `attributes` of a
+`package_metadata` target.
+
+Usage:
+
+```starlark
+load("@package_metadata//licenses/rules:license.bzl", "license")
+load("@package_metadata//licenses/rules:license_conjunction.bzl", "license_conjunction")
+
+license_conjunction(
+    name = "expression",  # `MIT AND Apache-2.0`
+    licenses = [
+        ":mit",
+        ":apache_2_0",
+    ],
+)
+
+license(
+    name = "mit",
+    kind = "@package_metadata//licenses/spdx:MIT",
+    text = "LICENSE-MIT",
+)
+
+license(
+    name = "apache_2_0",
+    kind = "@package_metadata//licenses/spdx:Apache-2.0",
+    text = "LICENSE-APACHE",
+)
+```
+
+The `license` macro generates these targets from an SPDX license expression.
+
+
+**PARAMETERS**
+
+
+| Name  | Description | Default Value |
+| :------------- | :------------- | :------------- |
+| <a id="license_conjunction-name"></a>name |  A unique name for this target.   |  none |
+| <a id="license_conjunction-licenses"></a>licenses |  At least two `license`, `license_conjunction` or `license_disjunction` targets.   |  none |
+| <a id="license_conjunction-text"></a>text |  The [File](https://bazel.build/rules/lib/builtins/File) with the text of a license file that covers the licenses of this expression that have no license file of their own.   |  `None` |
+| <a id="license_conjunction-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
+| <a id="license_conjunction-visibility"></a>visibility |  The visibility of this target.   |  `None` |
+
+
+<a id="license_disjunction"></a>
+
+## license_disjunction
+
+<pre>
+load("@package_metadata//licenses:defs.bzl", "license_disjunction")
+
+license_disjunction(*, <a href="#license_disjunction-name">name</a>, <a href="#license_disjunction-licenses">licenses</a>, <a href="#license_disjunction-text">text</a>, <a href="#license_disjunction-tags">tags</a>, <a href="#license_disjunction-visibility">visibility</a>)
+</pre>
+
+Rule for combining licenses of which the package is available under any one (`OR`).
+
+The `licenses` are `license` targets or other `license_conjunction` and
+`license_disjunction` targets, which nest as the parentheses of an SPDX
+license expression. Each `license` has the text of its own license file.
+Like a `license`, this target is typically passed to the `attributes` of a
+`package_metadata` target.
+
+Usage:
+
+```starlark
+load("@package_metadata//licenses/rules:license.bzl", "license")
+load("@package_metadata//licenses/rules:license_disjunction.bzl", "license_disjunction")
+
+license_disjunction(
+    name = "expression",  # `MIT OR Apache-2.0`
+    licenses = [
+        ":mit",
+        ":apache_2_0",
+    ],
+)
+
+license(
+    name = "mit",
+    kind = "@package_metadata//licenses/spdx:MIT",
+    text = "LICENSE-MIT",
+)
+
+license(
+    name = "apache_2_0",
+    kind = "@package_metadata//licenses/spdx:Apache-2.0",
+    text = "LICENSE-APACHE",
+)
+```
+
+The `license` macro generates these targets from an SPDX license expression.
+
+
+**PARAMETERS**
+
+
+| Name  | Description | Default Value |
+| :------------- | :------------- | :------------- |
+| <a id="license_disjunction-name"></a>name |  A unique name for this target.   |  none |
+| <a id="license_disjunction-licenses"></a>licenses |  At least two `license`, `license_conjunction` or `license_disjunction` targets.   |  none |
+| <a id="license_disjunction-text"></a>text |  The [File](https://bazel.build/rules/lib/builtins/File) with the text of a license file that covers the licenses of this expression that have no license file of their own.   |  `None` |
+| <a id="license_disjunction-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
+| <a id="license_disjunction-visibility"></a>visibility |  The visibility of this target.   |  `None` |
 
 
 <a id="license_exception"></a>
@@ -272,14 +438,26 @@ operands, and operands are not de-duplicated.
 <pre>
 load("@package_metadata//licenses:defs.bzl", "license_exception")
 
-license_exception(*, <a href="#license_exception-name">name</a>, <a href="#license_exception-identifier">identifier</a>, <a href="#license_exception-full_name">full_name</a>, <a href="#license_exception-deprecation">deprecation</a>, <a href="#license_exception-tags">tags</a>, <a href="#license_exception-visibility">visibility</a>)
+license_exception(*, <a href="#license_exception-name">name</a>, <a href="#license_exception-kind">kind</a>, <a href="#license_exception-text">text</a>, <a href="#license_exception-tags">tags</a>, <a href="#license_exception-visibility">visibility</a>)
 </pre>
 
-Rule for declaring `LicenseExceptionInfo`.
+Rule for declaring a license exception with the text of its license file.
 
-A `license_exception` identifies an SPDX license exception, which is only
-valid with a license in a `WITH` expression and is never a standalone
-license.
+A `license_exception` is the exception of a `license` (`WITH`). It refers
+to the `license_exception_kind` that identifies the exception, and adds the
+text of the exception.
+
+Usage:
+
+```starlark
+load("@package_metadata//licenses/rules:license_exception.bzl", "license_exception")
+
+license_exception(
+    name = "llvm_exception",
+    kind = "@package_metadata//licenses/spdx:llvm-exception",
+    text = "LICENSE-LLVM-EXCEPTION",
+)
+```
 
 
 **PARAMETERS**
@@ -288,11 +466,56 @@ license.
 | Name  | Description | Default Value |
 | :------------- | :------------- | :------------- |
 | <a id="license_exception-name"></a>name |  A unique name for this target.   |  none |
-| <a id="license_exception-identifier"></a>identifier |  Required. The unique identifier of the exception (e.g., `Classpath-exception-2.0`). Custom exceptions must use an `AdditionRef-<idstring>` identifier.   |  none |
-| <a id="license_exception-full_name"></a>full_name |  Required. The (human readable) name of the exception.   |  none |
-| <a id="license_exception-deprecation"></a>deprecation |  An optional message explaining why this target is deprecated.   |  `None` |
+| <a id="license_exception-kind"></a>kind |  The `license_exception_kind` of the exception. Targets for all SPDX license exceptions are predeclared in `@package_metadata//licenses/spdx`.   |  none |
+| <a id="license_exception-text"></a>text |  The [File](https://bazel.build/rules/lib/builtins/File) with the text of the exception. Optional: the text of an exception of the SPDX list is also known from the list.   |  `None` |
 | <a id="license_exception-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
 | <a id="license_exception-visibility"></a>visibility |  The visibility of this target.   |  `None` |
+
+
+<a id="license_exception_kind"></a>
+
+## license_exception_kind
+
+<pre>
+load("@package_metadata//licenses:defs.bzl", "license_exception_kind")
+
+license_exception_kind(*, <a href="#license_exception_kind-name">name</a>, <a href="#license_exception_kind-identifier">identifier</a>, <a href="#license_exception_kind-full_name">full_name</a>, <a href="#license_exception_kind-deprecation">deprecation</a>, <a href="#license_exception_kind-tags">tags</a>, <a href="#license_exception_kind-visibility">visibility</a>)
+</pre>
+
+Rule for declaring `LicenseExceptionInfo`.
+
+A `license_exception_kind` identifies an SPDX license exception, which is
+only valid with a license in a `WITH` expression and is never a standalone
+license. A `license_exception` refers to it to add the text of the
+exception.
+
+Targets for all [SPDX license exceptions](https://spdx.org/licenses/exceptions-index.html)
+are predeclared in `@package_metadata//licenses/spdx`.
+
+Usage:
+
+```starlark
+load("@package_metadata//licenses/rules:license_exception_kind.bzl", "license_exception_kind")
+
+license_exception_kind(
+    name = "acme_linking_kind",
+    full_name = "ACME linking exception",
+    identifier = "AdditionRef-acme-linking",
+)
+```
+
+
+**PARAMETERS**
+
+
+| Name  | Description | Default Value |
+| :------------- | :------------- | :------------- |
+| <a id="license_exception_kind-name"></a>name |  A unique name for this target.   |  none |
+| <a id="license_exception_kind-identifier"></a>identifier |  Required. The unique identifier of the exception (e.g., `Classpath-exception-2.0`). Custom exceptions must use an `AdditionRef-<idstring>` identifier.   |  none |
+| <a id="license_exception_kind-full_name"></a>full_name |  Required. The (human readable) name of the exception.   |  none |
+| <a id="license_exception_kind-deprecation"></a>deprecation |  An optional message explaining why this target is deprecated.   |  `None` |
+| <a id="license_exception_kind-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
+| <a id="license_exception_kind-visibility"></a>visibility |  The visibility of this target.   |  `None` |
 
 
 <a id="license_kind"></a>
@@ -316,7 +539,7 @@ yourself is only necessary for licenses that are not in the SPDX list (e.g.,
 a commercial license).
 
 [SPDX license exceptions](https://spdx.org/licenses/exceptions-index.html)
-are declared with the separate `license_exception` rule.
+are declared with the separate `license_exception_kind` rule.
 
 Usage:
 
@@ -338,7 +561,7 @@ license_kind(
 | Name  | Description | Default Value |
 | :------------- | :------------- | :------------- |
 | <a id="license_kind-name"></a>name |  A unique name for this target.   |  none |
-| <a id="license_kind-identifier"></a>identifier |  Required. The unique identifier of the license (e.g., `Apache-2.0`, `EUPL-1.1`).<br><br>This is typically the [SPDX identifier](https://spdx.org/licenses/) of the license, but may also be a custom value (e.g., in case of a commercial license). A custom value may be written `LicenseRef-<idstring>`; custom exceptions use `AdditionRef-<idstring>` and are declared with `license_exception`. A value that is not on the SPDX list may only contain letters, digits, `.` and `-` (the SPDX `idstring` characters), after the optional prefix; any other character fails the build.<br><br>This identifies a single license; it is not an SPDX license expression (e.g., `MIT OR Apache-2.0`, or `GPL-2.0-only WITH Classpath-exception-2.0`).   |  none |
+| <a id="license_kind-identifier"></a>identifier |  Required. The unique identifier of the license (e.g., `Apache-2.0`, `EUPL-1.1`).<br><br>This is typically the [SPDX identifier](https://spdx.org/licenses/) of the license, but may also be a custom value (e.g., in case of a commercial license). A custom value may be written `LicenseRef-<idstring>`; custom exceptions use `AdditionRef-<idstring>` and are declared with `license_exception_kind`. A value that is not on the SPDX list may only contain letters, digits, `.` and `-` (the SPDX `idstring` characters), after the optional prefix; any other character fails the build.<br><br>This identifies a single license; it is not an SPDX license expression (e.g., `MIT OR Apache-2.0`, or `GPL-2.0-only WITH Classpath-exception-2.0`).   |  none |
 | <a id="license_kind-full_name"></a>full_name |  Required. The (human readable) name of the license (e.g., `Apache License 2.0`, `European Union Public License 1.1`).   |  none |
 | <a id="license_kind-deprecation"></a>deprecation |  An optional message explaining why this target is deprecated.   |  `None` |
 | <a id="license_kind-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |

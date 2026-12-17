@@ -16,7 +16,7 @@
 #   to hand inspect the license text to see if it matches the conditions, and
 #   then will have to hand import it to their private license_kind repository.
 
-load("@package_metadata//licenses/rules:license_exception.bzl", "license_exception")
+load("@package_metadata//licenses/rules:license_exception_kind.bzl", "license_exception_kind")
 load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
 
 package(default_visibility = ["//visibility:public"])
@@ -63,9 +63,9 @@ license_kind(
 )
 
 # A custom license exception. Custom exception identifiers must start with
-# `AdditionRef-` and declare it with `license_exception` to be usable after
+# `AdditionRef-` and declare it with `license_exception_kind` to be usable after
 # `WITH`.
-license_exception(
+license_exception_kind(
     name = "acme_linking_exception",
     full_name = "ACME Linking Exception",
     identifier = "AdditionRef-acme-linking",

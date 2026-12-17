@@ -1,4 +1,4 @@
-load("//licenses/rules:license_exception.bzl", "license_exception")
+load("//licenses/rules:license_exception_kind.bzl", "license_exception_kind")
 load("//licenses/rules:license_kind.bzl", "license_kind")
 load(":licenses.bzl", "EXCEPTIONS", "LICENSES")
 
@@ -28,7 +28,7 @@ exports_files(
 ]
 
 [
-    license_exception(
+    license_exception_kind(
         name = key,
         deprecation = data.get("deprecation"),
         full_name = data["name"],

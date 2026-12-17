@@ -37,6 +37,7 @@ go_test(
     srcs = [
         "ancestor_test.go",
         "integrity_test.go",
+        "license_test.go",
         "package_metadata_test.go",
         "patch_test.go",
     ],
