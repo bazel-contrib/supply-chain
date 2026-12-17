@@ -107,16 +107,10 @@ def component_type(
     The type tells SBOM consumers what kind of thing the package is. SPDX and
     CycloneDX have different vocabularies, so each is declared on its own, with
     the spelling of its specification. Tools for building SBOMs report `spdx` as
-    the SPDX 3.0.1 `software_primaryPurpose` and the SPDX 2.3
-    `primaryPackagePurpose`, and `cyclonedx` as the CycloneDX
+    the SPDX 3.0.1 `software_primaryPurpose` and `cyclonedx` as the CycloneDX
     `component.type`. A format whose type is not declared gets its fallback:
-    CycloneDX reports `library`, because it requires a type, and the SPDX formats
-    report no purpose, since it is optional there.
-
-    SPDX 2.3 only has the purposes `APPLICATION`, `ARCHIVE`, `CONTAINER`,
-    `DEVICE`, `FILE`, `FIRMWARE`, `FRAMEWORK`, `INSTALL`, `LIBRARY`,
-    `OPERATING-SYSTEM`, `OTHER` and `SOURCE`: the other `spdx` types are reported
-    as `OTHER` in SPDX 2.3.
+    CycloneDX reports `library`, because it requires a type, and SPDX
+    reports no purpose, since it is optional there.
 
     Usage:
 
