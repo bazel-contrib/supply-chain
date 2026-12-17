@@ -517,7 +517,6 @@ sbom(
     ]
     for name, format in {
         "spdx": "json-ld",
-        "spdx_2_3": "json",
     }.items()
 ]
 
