@@ -203,6 +203,15 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 			return cdx.Component{}, fmt.Errorf("error reading the license texts of %s: %w", node.Label, err)
 		}
 
+		attributionNotice, err := supplychain.GetAttributionNoticeAttribute(pkgMetadata)
+		if err != nil {
+			return cdx.Component{}, fmt.Errorf("error reading attribution notice of %s: %w", node.Label, err)
+		}
+		component.Evidence, err = evidenceOf(attributionNotice)
+		if err != nil {
+			return cdx.Component{}, fmt.Errorf("error reading attribution notice of %s: %w", node.Label, err)
+		}
+
 		integrity, err := supplychain.GetIntegrityAttribute(pkgMetadata)
 		if err != nil {
 			return cdx.Component{}, fmt.Errorf("error reading integrity of %s: %w", node.Label, err)
@@ -572,4 +581,25 @@ func publisherOf(originator *supplychain.PackageAgent) string {
 		return ""
 	}
 	return originator.Name
+}
+
+// evidenceOf converts the attribution notice attribute of a package to
+// CycloneDX component evidence copyright entries, or returns nil if it has
+// none.
+func evidenceOf(attribute *supplychain.AttributionNoticeAttribute) (*cdx.Evidence, error) {
+	if attribute == nil {
+		return nil, nil
+	}
+	texts, err := attribute.Texts()
+	if err != nil {
+		return nil, err
+	}
+	if len(texts) == 0 {
+		return nil, nil
+	}
+	copyrights := make([]cdx.Copyright, len(texts))
+	for i, text := range texts {
+		copyrights[i] = cdx.Copyright{Text: text}
+	}
+	return &cdx.Evidence{Copyright: &copyrights}, nil
 }

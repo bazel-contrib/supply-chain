@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -95,6 +96,54 @@ func TestGenerateBOM_WithoutDownloadQualifierOmitsDistributionReference(t *testi
 	}
 	if publisher := (*bom.Components)[0].Publisher; publisher != "" {
 		t.Fatalf("Publisher = %q, want empty when no originator is declared", publisher)
+	}
+	if evidence := (*bom.Components)[0].Evidence; evidence != nil {
+		t.Fatalf("Evidence = %#v, want nil when no attribution notice is declared", evidence)
+	}
+}
+
+func TestGenerateBOM_MapsAttributionNotice(t *testing.T) {
+	dir := t.TempDir()
+	noticePath := filepath.Join(dir, "NOTICE")
+	if err := os.WriteFile(noticePath, []byte("Example Product\nCopyright 2026 Example Corp.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	attrJSON, err := json.Marshal(map[string]any{
+		"files": []map[string]string{{"file": "NOTICE", "file_exec_path": noticePath}},
+		"text":  []string{"Additional attribution notice."},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	metadata := writeAgentMetadata(t, dir, map[string]string{
+		"build.bazel.attribute.attribution_notice": string(attrJSON),
+	})
+	bom, err := GenerateBOM(
+		sbom.GraphConfig{},
+		sbom.Classifications{Dependencies: sbom.DependencyNodes{
+			Direct: []sbom.NodeConfig{{Label: "//lib:dep", MetadataFile: metadata}},
+		}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	component := (*bom.Components)[0]
+	want := []cdx.Copyright{
+		{Text: "Example Product\nCopyright 2026 Example Corp.\n"},
+		{Text: "Additional attribution notice."},
+	}
+	if component.Evidence == nil || component.Evidence.Copyright == nil || !reflect.DeepEqual(*component.Evidence.Copyright, want) {
+		t.Fatalf("Evidence = %#v, want Copyright %#v", component.Evidence, want)
+	}
+
+	for _, format := range []cdx.BOMFileFormat{cdx.BOMFileFormatJSON, cdx.BOMFileFormatXML} {
+		var buf bytes.Buffer
+		if err := cdx.NewBOMEncoder(&buf, format).EncodeVersion(bom, cdx.SpecVersion1_7); err != nil {
+			t.Fatalf("EncodeVersion(%v) error = %v", format, err)
+		}
+		if !strings.Contains(buf.String(), "Additional attribution notice.") {
+			t.Fatalf("encoded BOM (%v) missing attribution notice:\n%s", format, buf.String())
+		}
 	}
 }
 
