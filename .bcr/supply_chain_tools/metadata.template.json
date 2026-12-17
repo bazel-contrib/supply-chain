@@ -20,6 +20,11 @@
       "email": "yannic@engflow.com",
       "github": "Yannic",
       "name": "Yannic Bonenberger"
+    },
+    {
+      "name": "Richard Lavoie",
+      "email": "lavoie.richard@gmail.com",
+      "github": "darkrift"
     }
   ],
   "repository": ["github:bazel-contrib/supply-chain"],
