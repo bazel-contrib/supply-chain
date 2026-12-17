@@ -266,11 +266,24 @@ def license(
         the operators `AND`, `OR` and `WITH` are all upper case or all lower case. A trailing `+`
         (e.g., `GPL-3.0+`) is kept as a flag on the license, not resolved to
         another identifier.
-      kinds: Additional `license_kind` and `license_exception_kind` targets
+      kinds: EXPERIMENTAL: this attribute may change or be removed without
+        notice.
+
+        Additional `license_kind` and `license_exception_kind` targets
         referenced by `expression`. Custom licenses (`LicenseRef-...`) require
         a `license_kind`; custom exceptions (`AdditionRef-...`) require a
         `license_exception_kind`. SPDX identifiers are resolved automatically from
         `@package_metadata//licenses/spdx`.
+      texts: EXPERIMENTAL: this attribute may change or be removed without
+        notice.
+
+        A dictionary from an identifier of `expression` (a license or an
+        exception) to the license file of that identifier. Requires
+        `expression`; use `text` for a single `kind`. Identifiers are matched
+        case-insensitively, and an entry applies to every spelling of the
+        identifier in the expression. An entry for an identifier that is not in
+        the expression fails the build. Identifiers without an entry fall back
+        to `text`.
       text: The [File](https://bazel.build/rules/lib/builtins/File) with the
         text of the license.
 
