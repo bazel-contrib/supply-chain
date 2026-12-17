@@ -2,6 +2,96 @@
 
 Public API of `@package_metadata//attributes`.
 
+<a id="ancestor"></a>
+
+## ancestor
+
+<pre>
+load("@package_metadata//attributes:defs.bzl", "ancestor")
+
+ancestor(*, <a href="#ancestor-name">name</a>, <a href="#ancestor-package_metadata">package_metadata</a>, <a href="#ancestor-tags">tags</a>, <a href="#ancestor-visibility">visibility</a>)
+</pre>
+
+Rule for declaring a package that this package is derived from.
+
+Use it for a package that repackages, rebuilds or forks another one, such as
+a JDK distribution built from OpenJDK, so that tools can relate the two. The
+ancestor is not a dependency of the package: it is not part of its
+dependency graph, and it needs no Bazel target besides its `package_metadata`.
+This is typically passed to the `attributes` of a `package_metadata` target.
+
+The ancestor is described by a `package_metadata` target of its own, so it
+can carry every attribute a package can: its `purl` gives its name and
+version, and attributes such as `cpe`, `supplier` or `originator` describe
+it. Several of them can be passed to the `attributes` of the same
+`package_metadata` target, since this attribute sets `allow_multiple`; they
+are recorded in the order they are declared.
+
+SBOM generators report it in CycloneDX as an entry of `pedigree.ancestors`
+of the component, and in SPDX as an additional package that the package is a
+`descendantOf` (`DESCENDANT_OF` in SPDX 2.3). They report the `purl`, `cpe`,
+`supplier` and `originator` of the ancestor. If the package that declares
+it carries a CPE, the ancestor's `cpe` is what lets a tool that matches
+vulnerabilities by CPE find the CVEs of the upstream project.
+
+Usage:
+
+```starlark
+load("@package_metadata//attributes:ancestor.bzl", "ancestor")
+load("@package_metadata//attributes:cpe.bzl", "cpe")
+load("@package_metadata//attributes:originator.bzl", "originator")
+load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
+
+cpe(
+    name = "openjdk_cpe",
+    identifiers = ["cpe:2.3:a:oracle:openjdk:21.0.8:*:*:*:*:*:*:*"],
+)
+
+originator(
+    name = "openjdk_originator",
+    entity_name = "OpenJDK Community",
+)
+
+package_metadata(
+    name = "openjdk_metadata",
+    purl = "pkg:generic/openjdk@21.0.8",
+    attributes = [
+        ":openjdk_cpe",
+        ":openjdk_originator",
+    ],
+)
+
+ancestor(
+    name = "openjdk",
+    package_metadata = ":openjdk_metadata",
+)
+```
+
+Format: the `PackageAttributeInfo` of this rule has `kind`
+`build.bazel.attribute.ancestor`, and its `attributes` file holds a JSON
+object written without insignificant whitespace, whose only key is the path
+of the `metadata` file of the ancestor's `package_metadata`, relative to the
+execution root. The `PackageAttributeInfo` carries the files of that
+`package_metadata`, so the path can be read wherever the attribute is:
+
+```json
+{
+    "package_metadata": "bazel-out/k8-fastbuild/bin/openjdk_metadata.package-metadata.json"
+}
+```
+
+
+**PARAMETERS**
+
+
+| Name  | Description | Default Value |
+| :------------- | :------------- | :------------- |
+| <a id="ancestor-name"></a>name |  A unique name for this target.   |  none |
+| <a id="ancestor-package_metadata"></a>package_metadata |  Required. A `package_metadata` target describing the ancestor.   |  none |
+| <a id="ancestor-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
+| <a id="ancestor-visibility"></a>visibility |  The visibility of this target.   |  `None` |
+
+
 <a id="copyright_notice"></a>
 
 ## copyright_notice
@@ -222,6 +312,59 @@ written without insignificant whitespace:
 | <a id="integrity-visibility"></a>visibility |  The visibility of this target.   |  `None` |
 
 
+<a id="originator"></a>
+
+## originator
+
+<pre>
+load("@package_metadata//attributes:defs.bzl", "originator")
+
+originator(*, <a href="#originator-name">name</a>, <a href="#originator-entity_name">entity_name</a>, <a href="#originator-type">type</a>, <a href="#originator-url">url</a>, <a href="#originator-email">email</a>, <a href="#originator-tags">tags</a>, <a href="#originator-visibility">visibility</a>)
+</pre>
+
+Declares who originally created a package.
+
+The originator is the entity that originally created the package; it may
+differ from the supplier that distributes it. This is typically passed to
+the `attributes` of a `package_metadata` target.
+
+Usage:
+
+```starlark
+load("@package_metadata//attributes:originator.bzl", "originator")
+
+originator(
+    name = "originator",
+    entity_name = "A. Creator",
+    type = "person",
+    email = "creator@example",
+)
+```
+
+Format: the `PackageAttributeInfo` kind is
+`build.bazel.attribute.originator`; its JSON object has `name` and `type`,
+and includes `url` and `email` only when set. CycloneDX maps this to the
+component publisher string, so type, URL, and email are not represented.
+SPDX 3.0.1 maps it to a `Person` or
+`Organization` referenced by the package's `originatedBy`, preserving
+email as an email external identifier and URL as an `altWebPage` external
+reference.
+
+
+**PARAMETERS**
+
+
+| Name  | Description | Default Value |
+| :------------- | :------------- | :------------- |
+| <a id="originator-name"></a>name |  A unique name for this target.   |  none |
+| <a id="originator-entity_name"></a>entity_name |  Required. UTF-8 name of the original creator.   |  none |
+| <a id="originator-type"></a>type |  `organization` or `person`; defaults to `organization`.   |  `"organization"` |
+| <a id="originator-url"></a>url |  Optional URL for the originator.   |  `None` |
+| <a id="originator-email"></a>email |  Optional email address for the originator.   |  `None` |
+| <a id="originator-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
+| <a id="originator-visibility"></a>visibility |  The visibility of this target.   |  `None` |
+
+
 <a id="patch"></a>
 
 ## patch
@@ -305,5 +448,58 @@ the path of `file` for tools that read its content:
 | <a id="patch-resolves"></a>resolves |  Optional. Identifiers (e.g., CVE ids, issue URLs) of the issues the patch resolves.   |  `None` |
 | <a id="patch-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
 | <a id="patch-visibility"></a>visibility |  The visibility of this target.   |  `None` |
+
+
+<a id="supplier"></a>
+
+## supplier
+
+<pre>
+load("@package_metadata//attributes:defs.bzl", "supplier")
+
+supplier(*, <a href="#supplier-name">name</a>, <a href="#supplier-entity_name">entity_name</a>, <a href="#supplier-type">type</a>, <a href="#supplier-url">url</a>, <a href="#supplier-email">email</a>, <a href="#supplier-tags">tags</a>, <a href="#supplier-visibility">visibility</a>)
+</pre>
+
+Declares who distributes a package.
+
+The supplier is the entity that distributes the package, which can differ
+from the entity that originally created it. This is typically passed to
+the `attributes` of a `package_metadata` target.
+
+Usage:
+
+```starlark
+load("@package_metadata//attributes:supplier.bzl", "supplier")
+
+supplier(
+    name = "supplier",
+    entity_name = "ACME Corp",
+    url = "https://acme.example",
+    email = "oss@acme.example",
+)
+```
+
+Format: the `PackageAttributeInfo` kind is
+`build.bazel.attribute.supplier`; its JSON object has `name` and `type`,
+and includes `url` and `email` only when set. CycloneDX maps this to the
+component supplier entity, always as an organization even when `type` is
+`person`; URL and email are preserved. SPDX 3.0.1 maps it to a
+`Person` or `Organization` referenced by the
+package's `suppliedBy`, preserving email as an email external identifier
+and URL as an `altWebPage` external reference.
+
+
+**PARAMETERS**
+
+
+| Name  | Description | Default Value |
+| :------------- | :------------- | :------------- |
+| <a id="supplier-name"></a>name |  A unique name for this target.   |  none |
+| <a id="supplier-entity_name"></a>entity_name |  Required. UTF-8 name of the package distributor.   |  none |
+| <a id="supplier-type"></a>type |  `organization` or `person`; defaults to `organization`.   |  `"organization"` |
+| <a id="supplier-url"></a>url |  Optional URL for the supplier.   |  `None` |
+| <a id="supplier-email"></a>email |  Optional email address for the supplier.   |  `None` |
+| <a id="supplier-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
+| <a id="supplier-visibility"></a>visibility |  The visibility of this target.   |  `None` |
 
 

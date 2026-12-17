@@ -15,6 +15,8 @@ gazelle(name = "gazelle")
 go_library(
     name = "supplychain-go",
     srcs = [
+        "agent.go",
+        "ancestor.go",
         "cpe.go",
         "integrity.go",
         "license.go",
@@ -33,11 +35,13 @@ go_library(
 go_test(
     name = "supplychain-go_test",
     srcs = [
+        "ancestor_test.go",
         "integrity_test.go",
         "license_test.go",
         "package_metadata_test.go",
         "patch_test.go",
     ],
+    data = ["testdata/supplier.json"],
     embed = [":supplychain-go"],
     deps = [
         "//label",

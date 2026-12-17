@@ -1,6 +1,9 @@
 exports_files(
     [
+        "ancestor.bzl",
         "integrity.bzl",
+        "supplier.bzl",
+        "originator.bzl",
         "copyright_notice.bzl",
         "cpe.bzl",
         "patch.bzl",
@@ -12,11 +15,15 @@ exports_files(
 filegroup(
     name = "srcs",
     srcs = [
-        "integrity.bzl",
+        "agent.bzl",
+        "ancestor.bzl",
         "copyright_notice.bzl",
         "cpe.bzl",
-        "patch.bzl",
         "defs.bzl",
+        "integrity.bzl",
+        "originator.bzl",
+        "patch.bzl",
+        "supplier.bzl",
     ] + [
         "//providers:srcs",
     ],
