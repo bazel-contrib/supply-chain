@@ -17,6 +17,7 @@ go_library(
     srcs = [
         "agent.go",
         "ancestor.go",
+        "component_type.go",
         "cpe.go",
         "integrity.go",
         "license.go",

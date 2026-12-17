@@ -21,6 +21,7 @@ load("@stardoc//stardoc:stardoc.bzl", "stardoc")
         "ancestor",
         "integrity",
         "copyright_notice",
+        "component_type",
         "cpe",
         "supplier",
         "originator",
