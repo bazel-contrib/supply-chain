@@ -7,7 +7,7 @@ import (
 )
 
 func TestCyclonedxTypes(t *testing.T) {
-	// The values of `component.type` in the CycloneDX 1.6 schema.
+	// The values of `component.type` in the CycloneDX 1.7 schema.
 	for componentType, want := range map[string]cdx.ComponentType{
 		"application":            cdx.ComponentTypeApplication,
 		"framework":              cdx.ComponentTypeFramework,

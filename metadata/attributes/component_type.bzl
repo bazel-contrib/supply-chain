@@ -41,8 +41,8 @@ SPDX_TYPES = [
     "test",
 ]
 
-# The CycloneDX 1.6 `component.type` values, see
-# https://github.com/CycloneDX/specification/blob/master/schema/bom-1.6.schema.json
+# The CycloneDX 1.7 `component.type` values, see
+# https://github.com/CycloneDX/specification/blob/master/schema/bom-1.7.schema.json
 CYCLONEDX_TYPES = [
     "application",
     "framework",
@@ -146,7 +146,7 @@ def component_type(
     Args:
       name: A unique name for this target.
       spdx: The SPDX 3.0.1 software purpose of the component, one of `application`, `archive`, `bom`, `configuration`, `container`, `data`, `device`, `deviceDriver`, `diskImage`, `documentation`, `evidence`, `executable`, `file`, `filesystemImage`, `firmware`, `framework`, `install`, `library`, `manifest`, `model`, `module`, `operatingSystem`, `other`, `patch`, `platform`, `requirement`, `source`, `specification` or `test`.
-      cyclonedx: The CycloneDX 1.6 type of the component, one of `application`, `framework`, `library`, `container`, `platform`, `operating-system`, `device`, `device-driver`, `firmware`, `file`, `machine-learning-model`, `data` or `cryptographic-asset`.
+      cyclonedx: The CycloneDX 1.7 type of the component, one of `application`, `framework`, `library`, `container`, `platform`, `operating-system`, `device`, `device-driver`, `firmware`, `file`, `machine-learning-model`, `data` or `cryptographic-asset`.
       tags: A list of arbitrary tags to apply to this target.
       visibility: The visibility of this target.
     """

@@ -153,7 +153,7 @@ with the keys sorted:
 | :------------- | :------------- | :------------- |
 | <a id="component_type-name"></a>name |  A unique name for this target.   |  none |
 | <a id="component_type-spdx"></a>spdx |  The SPDX 3.0.1 software purpose of the component, one of `application`, `archive`, `bom`, `configuration`, `container`, `data`, `device`, `deviceDriver`, `diskImage`, `documentation`, `evidence`, `executable`, `file`, `filesystemImage`, `firmware`, `framework`, `install`, `library`, `manifest`, `model`, `module`, `operatingSystem`, `other`, `patch`, `platform`, `requirement`, `source`, `specification` or `test`.   |  `None` |
-| <a id="component_type-cyclonedx"></a>cyclonedx |  The CycloneDX 1.6 type of the component, one of `application`, `framework`, `library`, `container`, `platform`, `operating-system`, `device`, `device-driver`, `firmware`, `file`, `machine-learning-model`, `data` or `cryptographic-asset`.   |  `None` |
+| <a id="component_type-cyclonedx"></a>cyclonedx |  The CycloneDX 1.7 type of the component, one of `application`, `framework`, `library`, `container`, `platform`, `operating-system`, `device`, `device-driver`, `firmware`, `file`, `machine-learning-model`, `data` or `cryptographic-asset`.   |  `None` |
 | <a id="component_type-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
 | <a id="component_type-visibility"></a>visibility |  The visibility of this target.   |  `None` |
 
