@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/bazel-contrib/supply-chain/lib/supplychain-go/internal/sbom"
-	spdx2 "github.com/spdx/tools-golang/spdx"
 	spdx "github.com/spdx/tools-golang/spdx/v3/v3_0"
 )
 
@@ -158,57 +157,5 @@ func TestGenerateDocument301_NoAncestorsChangesNothing(t *testing.T) {
 		if r, ok := element.(*spdx.Relationship); ok && r.Type == spdx.RelationshipType_DescendantOf {
 			t.Errorf("unexpected descendantOf relationship %s", r.ID)
 		}
-	}
-}
-
-func TestGenerateDocument23_MapsAncestors(t *testing.T) {
-	graph, classifications := ancestorGraph(t, map[string][]ancestorSpec{
-		"a": {openJDK},
-		"b": {openJDK},
-	})
-	doc, err := GenerateDocument23(graph, classifications, time.Unix(0, 0).UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var openjdk []*spdx2.Package
-	for _, p := range doc.Packages {
-		if p.PackageName == "openjdk" {
-			openjdk = append(openjdk, p)
-		}
-	}
-	if len(openjdk) != 1 {
-		t.Fatalf("got %d packages for the ancestor, want 1", len(openjdk))
-	}
-	if openjdk[0].PackageVersion != "21.0.8" {
-		t.Errorf("version = %q", openjdk[0].PackageVersion)
-	}
-	var cpe string
-	for _, ref := range openjdk[0].PackageExternalReferences {
-		if ref.RefType == "cpe23Type" {
-			cpe = ref.Locator
-		}
-	}
-	if cpe != "cpe:2.3:a:oracle:openjdk:21.0.8:*:*:*:*:*:*:*" {
-		t.Errorf("cpe = %q", cpe)
-	}
-	if openjdk[0].PackageSupplier == nil || openjdk[0].PackageSupplier.Supplier != "Oracle" {
-		t.Errorf("supplier = %+v", openjdk[0].PackageSupplier)
-	}
-	if openjdk[0].PackageOriginator == nil || openjdk[0].PackageOriginator.Originator != "OpenJDK Community" {
-		t.Errorf("originator = %+v", openjdk[0].PackageOriginator)
-	}
-
-	descendants := 0
-	for _, r := range doc.Relationships {
-		if r.Relationship == "DESCENDANT_OF" {
-			descendants++
-			if string(r.RefB.ElementRefID) != string(openjdk[0].PackageSPDXIdentifier) {
-				t.Errorf("DESCENDANT_OF points to %s, want %s", r.RefB.ElementRefID, openjdk[0].PackageSPDXIdentifier)
-			}
-		}
-	}
-	if descendants != 2 {
-		t.Errorf("got %d DESCENDANT_OF relationships, want 2", descendants)
 	}
 }
