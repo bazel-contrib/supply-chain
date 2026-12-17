@@ -29,16 +29,14 @@ With Bazelisk installed, run from this directory:
 ```sh
 bazel build \
     //sample_reports:library_cyclonedx \
-    //sample_reports:library_spdx \
-    //sample_reports:library_spdx_3_0_1
+    //sample_reports:library_spdx
 ```
 
 The first build downloads Bazel dependencies and a Go toolchain, so it needs
 network access. The generated JSON files are:
 
 - `bazel-bin/sample_reports/library_cyclonedx.json`
-- `bazel-bin/sample_reports/library_spdx.json` (SPDX 2.3)
-- `bazel-bin/sample_reports/library_spdx_3_0_1.json` (SPDX 3.0.1)
+- `bazel-bin/sample_reports/library_spdx.json` (SPDX 3.0.1)
 
 Both reports describe the example module and its ACME dependency
 (`pkg:github/acmecorp/coyote@3.1.4`). These are demonstration package identities,
@@ -62,8 +60,8 @@ requires root metadata by default; `require_root_metadata = False` permits
 reports without a root component.
 
 The `cyclonedx` exporter also supports `format = "xml"`. The `spdx` exporter
-writes SPDX 2.3 as `format = "json"` (the default), `"yaml"` or `"tag-value"`,
-and SPDX 3.0.1 as `format = "json-ld"`.
+writes SPDX 3.0.1 as `format = "json-ld"` (the default). SPDX 2.3 is not
+supported.
 
 Both exporters record when the report was generated (`metadata.timestamp` in
 CycloneDX, `creationInfo.created` in SPDX): the build time with `--stamp`, and a

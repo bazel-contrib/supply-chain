@@ -126,56 +126,15 @@ filegroup(
     applicable_licenses = [":unlicensed_metadata"],
 )
 
-# SPDX 2.3 cannot represent a custom exception, so it has its own graph, with
-# an exception of the SPDX list only.
-license(
-    name = "listed_exception_license",
-    expression = "GPL-2.0-only WITH Classpath-exception-2.0 OR LicenseRef-acme",
-    kinds = [":acme_kind"],
-)
-
-package_metadata(
-    name = "listed_exception_metadata",
-    attributes = [":listed_exception_license"],
-    purl = "pkg:generic/with_listed_exception@1.0.0",
-)
-
-filegroup(
-    name = "with_listed_exception",
-    applicable_licenses = [":listed_exception_metadata"],
-)
-
-filegroup(
-    name = "app23",
-    srcs = [
-        ":choice",
-        ":custom",
-        ":or_later",
-        ":unlicensed",
-        ":with_listed_exception",
-    ],
-    applicable_licenses = [":app_metadata"],
-)
-
 sbom(
     name = "app_sbom",
     target = ":app",
-)
-
-sbom(
-    name = "app23_sbom",
-    target = ":app23",
 )
 
 spdx(
     name = "app_spdx",
     format = "json-ld",
     sbom = ":app_sbom",
-)
-
-spdx(
-    name = "app_spdx23",
-    sbom = ":app23_sbom",
 )
 
 cyclonedx(
@@ -210,22 +169,10 @@ spdx(
     sbom = ":app_sbom",
 )
 
-spdx(
-    name = "app_spdx23_document_namespace",
-    document_namespace = ":document_namespace",
-    sbom = ":app23_sbom",
-)
-
 sbom_golden_test(
     name = "app_spdx_golden_test",
     golden = "testdata/app_spdx.json",
     report = ":app_spdx",
-)
-
-sbom_golden_test(
-    name = "app_spdx23_golden_test",
-    golden = "testdata/app_spdx23.json",
-    report = ":app_spdx23",
 )
 
 sbom_golden_test(
@@ -246,30 +193,10 @@ sbom_golden_test(
     report = ":app_spdx_document_namespace",
 )
 
-sbom_golden_test(
-    name = "app_spdx23_document_namespace_golden_test",
-    golden = "testdata/app_spdx23_document_namespace.json",
-    report = ":app_spdx23_document_namespace",
-)
-
 strict_validations_test_suite(
     name = "strict_validations_tests",
     cyclonedx = ":app_cyclonedx",
     spdx = ":app_spdx",
-)
-
-# SPDX 2.3 has no way to express a custom exception, and the report must not
-# silently weaken the license, so the exporter fails. `app_sbom` has one.
-spdx_expected_failure(
-    name = "custom_exception_spdx23",
-    format = "json",
-    message = "cannot be represented in SPDX 2.3",
-    sbom = ":app_sbom",
-)
-
-build_test(
-    name = "custom_exception_spdx23_test",
-    targets = [":custom_exception_spdx23"],
 )
 
 # The time of a report is the Unix epoch unless the build is stamped. The golden
@@ -278,12 +205,6 @@ sbom_timestamp_test(
     name = "app_cyclonedx_timestamp_test",
     path = ".metadata.timestamp",
     report = ":app_cyclonedx",
-)
-
-sbom_timestamp_test(
-    name = "app_spdx23_timestamp_test",
-    path = ".creationInfo.created",
-    report = ":app_spdx23",
 )
 
 sbom_timestamp_test(
@@ -327,25 +248,16 @@ sbom_timestamp_test(
             out = "{}_document_namespace.txt".format(case),
             content = content,
         ),
-        [
-            spdx_expected_failure(
-                name = "{}_document_namespace_{}".format(case, suffix),
-                document_namespace = ":{}_document_namespace".format(case),
-                format = format,
-                message = message,
-                sbom = ":app_sbom",
-            )
-            for suffix, format in {
-                "spdx23": "json",
-                "spdx301": "json-ld",
-            }.items()
-        ],
+        spdx_expected_failure(
+            name = "{}_document_namespace_spdx".format(case),
+            document_namespace = ":{}_document_namespace".format(case),
+            format = "json-ld",
+            message = message,
+            sbom = ":app_sbom",
+        ),
         build_test(
             name = "{}_document_namespace_test".format(case),
-            targets = [
-                ":{}_document_namespace_spdx23".format(case),
-                ":{}_document_namespace_spdx301".format(case),
-            ],
+            targets = [":{}_document_namespace_spdx".format(case)],
         ),
     ]
     for case, content, message in [
@@ -367,7 +279,6 @@ sbom_timestamp_test(
         "app_spdx_jsonld",
         "lib_with_third_party_deps_cyclonedx",
         "lib_with_third_party_deps_cyclonedx_no_patch_files",
-        "lib_with_third_party_deps_spdx",
         "lib_with_third_party_deps_spdx_jsonld",
     ]
 ]
