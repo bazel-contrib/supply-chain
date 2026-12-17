@@ -2,6 +2,8 @@
 
 load("//providers:package_attribute_info.bzl", "PackageAttributeInfo")
 
+visibility(["//attributes/..."])
+
 def _agent_impl(kind):
     def impl(ctx):
         attributes = {
