@@ -13,11 +13,8 @@ require (
 )
 
 require (
-	github.com/anchore/go-struct-converter v0.2.0-rc2 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/piprate/json-gold v0.7.0 // indirect
 	github.com/pquerna/cachecontrol v0.0.0-20180517163645-1555304b9b35 // indirect
-	go.yaml.in/yaml/v2 v2.4.2 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
-	sigs.k8s.io/yaml v1.6.0 // indirect
 )

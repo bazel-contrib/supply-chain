@@ -260,9 +260,8 @@ sbom_golden_test(
 )
 
 # The CPEs of a package. SPDX reports every one of them, as an external
-# reference (2.3) or an external identifier (3.0.1) of the type of its CPE
-# version. CycloneDX has room for a single CPE, so it reports the first one
-# and keeps the others as properties.
+# identifier of the type of its CPE version. CycloneDX has room for a single
+# CPE, so it reports the first one and keeps the others as properties.
 cpe(
     name = "cpe_single",
     identifiers = ["cpe:2.3:a:acme:single:1.0.0:*:*:*:*:*:*:*"],
@@ -315,24 +314,16 @@ sbom(
     target = ":cpe_app",
 )
 
-[
-    [
-        spdx(
-            name = "cpe_{}".format(name),
-            format = format,
-            sbom = ":cpe_sbom",
-        ),
-        sbom_golden_test(
-            name = "cpe_{}_golden_test".format(name),
-            golden = "testdata/cpe_{}.json".format(name),
-            report = ":cpe_{}".format(name),
-        ),
-    ]
-    for name, format in {
-        "spdx": "json-ld",
-        "spdx_2_3": "json",
-    }.items()
-]
+spdx(
+    name = "cpe_spdx",
+    sbom = ":cpe_sbom",
+)
+
+sbom_golden_test(
+    name = "cpe_spdx_golden_test",
+    golden = "testdata/cpe_spdx.json",
+    report = ":cpe_spdx",
+)
 
 cyclonedx(
     name = "cpe_cyclonedx",
@@ -367,24 +358,17 @@ sbom(
     target = ":malformed_cpe",
 )
 
-[
-    [
-        spdx_expected_failure(
-            name = "malformed_cpe_{}".format(name),
-            format = format,
-            message = "is not a CPE 2.2 URI",
-            sbom = ":malformed_cpe_sbom",
-        ),
-        build_test(
-            name = "malformed_cpe_{}_test".format(name),
-            targets = [":malformed_cpe_{}".format(name)],
-        ),
-    ]
-    for name, format in {
-        "spdx": "json-ld",
-        "spdx_2_3": "json",
-    }.items()
-]
+spdx_expected_failure(
+    name = "malformed_cpe_spdx",
+    format = "json-ld",
+    message = "is not a CPE 2.2 URI",
+    sbom = ":malformed_cpe_sbom",
+)
+
+build_test(
+    name = "malformed_cpe_spdx_test",
+    targets = [":malformed_cpe_spdx"],
+)
 
 # The organization that originated a package is inferred from the namespace of
 # its purl for the hosts where the namespace is the owner of the repository
@@ -501,28 +485,20 @@ sbom_golden_test(
     report = ":texts_cyclonedx",
 )
 
-[
-    [
-        spdx(
-            name = "texts_{}".format(name),
-            format = format,
-            sbom = ":texts_sbom",
-        ),
-        sbom_golden_test(
-            name = "texts_{}_golden_test".format(name),
-            golden = "testdata/texts_{}.json".format(name),
-            report = ":texts_{}".format(name),
-        ),
-    ]
-    for name, format in {
-        "spdx": "json-ld",
-        "spdx_2_3": "json",
-    }.items()
-]
+spdx(
+    name = "texts_spdx",
+    format = "json-ld",
+    sbom = ":texts_sbom",
+)
+
+sbom_golden_test(
+    name = "texts_spdx_golden_test",
+    golden = "testdata/texts_spdx.json",
+    report = ":texts_spdx",
+)
 
 # The expression of https://github.com/bazel-contrib/supply-chain/issues/298,
-# as explicit targets, each with the text of its own license file. SPDX 2.3
-# cannot represent its custom exception, so it is not reported in that format.
+# as explicit targets, each with the text of its own license file.
 #
 #   (MIT WITH LLVM-exception) AND
 #   (Apache-2.0 OR LicenseRef-acme WITH AdditionRef-acme-linking OR LicenseRef-noacme)

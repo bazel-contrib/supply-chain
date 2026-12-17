@@ -10,9 +10,6 @@ import (
 
 	"github.com/bazel-contrib/supply-chain/lib/supplychain-go/internal/sbom"
 	"github.com/bazel-contrib/supply-chain/lib/supplychain-go/internal/spdxnamespace"
-	spdxJson "github.com/spdx/tools-golang/json"
-	spdxTV "github.com/spdx/tools-golang/tagvalue"
-	spdxYaml "github.com/spdx/tools-golang/yaml"
 )
 
 func main() {
@@ -20,7 +17,7 @@ func main() {
 	flag.StringVar(&outPath, "out", "", "The path to write the generated SPDX SBOM.")
 	flag.StringVar(&graphPath, "graph", "", "The path to the graph JSON file.")
 	flag.StringVar(&classificationsPath, "classifications", "", "The path to the classifications JSON file.")
-	flag.StringVar(&format, "format", "json", "The output format of the SPDX SBOM: json, yaml and tag-value write SPDX 2.3, json-ld writes SPDX 3.0.1.")
+	flag.StringVar(&format, "format", "json-ld", "The output format of the SPDX SBOM. Only json-ld (SPDX 3.0.1) is supported.")
 	flag.StringVar(&buildStatusPath, "created_from_status_file", "", "Path to a Bazel volatile-status.txt file to read a BUILD_TIMESTAMP from for creationInfo.created. If unset, or the file has no BUILD_TIMESTAMP key, a fixed deterministic timestamp (the Unix epoch) is used instead, matching Bazel's own --nostamp default.")
 	flag.StringVar(&documentNamespacePath, "document_namespace_file", "", "Optional path to a file holding the document namespace (an absolute URI without a fragment). It replaces the namespace derived from the subject's purl, and should be unique to each generated document.")
 	flag.StringVar(&validatorPath, "validator", "", "Optional runfiles path or executable path to the SPDX tools-java validator wrapper.")
@@ -67,20 +64,6 @@ func main() {
 		}
 	}
 	switch format {
-	case "json", "yaml", "tag-value":
-		doc, err := GenerateDocument23(graph, classifications, created)
-		must(err)
-		if documentNamespace != "" {
-			doc.DocumentNamespace = documentNamespace
-		}
-		switch format {
-		case "json":
-			must(spdxJson.Write(doc, &buf))
-		case "yaml":
-			must(spdxYaml.Write(doc, &buf))
-		case "tag-value":
-			must(spdxTV.Write(doc, &buf))
-		}
 	case "json-ld":
 		doc, err := GenerateDocument301(graph, classifications, created)
 		must(err)

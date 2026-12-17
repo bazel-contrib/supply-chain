@@ -4,12 +4,9 @@ load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
 go_library(
     name = "spdx_lib",
     srcs = [
-        "license_2_3.go",
         "license_3_0_1.go",
-        "patch_2_3.go",
         "patch_3_0_1.go",
         "main.go",
-        "spdx_2_3.go",
         "spdx_3_0_1.go",
     ],
     importpath = "github.com/bazel-contrib/supply-chain/lib/supplychain-go/cmd/spdx",
@@ -21,12 +18,7 @@ go_library(
         "//:supplychain-go",
         "//internal/sbom",
         "//internal/spdxnamespace",
-        "@com_github_spdx_tools_golang//json",
-        "@com_github_spdx_tools_golang//spdx",
-        "@com_github_spdx_tools_golang//spdx/v2/common",
         "@com_github_spdx_tools_golang//spdx/v3/v3_0",
-        "@com_github_spdx_tools_golang//tagvalue",
-        "@com_github_spdx_tools_golang//yaml",
     ],
 )
 
@@ -41,7 +33,6 @@ go_test(
     srcs = [
         "main_test.go",
         "patch_test.go",
-        "spdx_2_3_test.go",
         "spdx_3_0_1_test.go",
     ],
     embed = [":spdx_lib"],

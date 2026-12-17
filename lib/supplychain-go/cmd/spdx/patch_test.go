@@ -39,36 +39,6 @@ func patchedGraph(t *testing.T, attr string) (sbom.GraphConfig, sbom.Classificat
 		sbom.Classifications{Dependencies: sbom.DependencyNodes{Direct: []sbom.NodeConfig{node}}}
 }
 
-func TestGenerateDocument23_Patches(t *testing.T) {
-	graph, cls := patchedGraph(t, urlPatch)
-	doc, err := GenerateDocument23(graph, cls, time.Unix(1700000000, 0).UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(doc.Packages) != 2 {
-		t.Fatalf("got %d packages, want 2", len(doc.Packages))
-	}
-	p := doc.Packages[1]
-	if p.PackageName != "fix.patch" || p.PackageDescription != "Fix overflow." || p.PackageDownloadLocation != "https://example.com/fix.patch" || p.PrimaryPackagePurpose != "FILE" {
-		t.Errorf("unexpected patch package %+v", p)
-	}
-	if len(p.PackageChecksums) != 1 || p.PackageChecksums[0].Algorithm != "SHA256" || p.PackageChecksums[0].Value != sha256Hex {
-		t.Errorf("checksums = %+v, want only the sha256", p.PackageChecksums)
-	}
-	var found bool
-	for _, r := range doc.Relationships {
-		if r.Relationship == "PATCH_APPLIED" {
-			found = true
-			if r.RefA.ElementRefID != p.PackageSPDXIdentifier || r.RefB.ElementRefID != doc.Packages[0].PackageSPDXIdentifier {
-				t.Errorf("relationship %+v does not link the patch to the package", r)
-			}
-		}
-	}
-	if !found {
-		t.Error("PATCH_APPLIED relationship missing")
-	}
-}
-
 func TestGenerateDocument301_Patches(t *testing.T) {
 	graph, cls := patchedGraph(t, urlPatch)
 	render := func() []byte {
@@ -116,18 +86,6 @@ func TestGenerateDocument301_Patches(t *testing.T) {
 	}
 }
 
-func TestGenerateDocument23_FilePatch(t *testing.T) {
-	graph, cls := patchedGraph(t, filePatch)
-	doc, err := GenerateDocument23(graph, cls, time.Unix(1700000000, 0).UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := doc.Packages[1]
-	if p.PackageDownloadLocation != "NOASSERTION" || p.PackageComment != fileComment {
-		t.Errorf("download location = %q, comment = %q", p.PackageDownloadLocation, p.PackageComment)
-	}
-}
-
 func TestGenerateDocument301_FilePatch(t *testing.T) {
 	graph, cls := patchedGraph(t, filePatch)
 	doc, err := GenerateDocument301(graph, cls, time.Unix(1700000000, 0).UTC())
@@ -165,25 +123,14 @@ func TestPatchWithoutSupportedIntegrityWarns(t *testing.T) {
 		"unsupported only": {unsupportedPatch, true},
 		"supported":        {urlPatch, false},
 	} {
-		for format, generate := range map[string]func(sbom.GraphConfig, sbom.Classifications) error{
-			"2.3": func(g sbom.GraphConfig, c sbom.Classifications) error {
-				_, err := GenerateDocument23(g, c, time.Unix(1700000000, 0).UTC())
-				return err
-			},
-			"3.0.1": func(g sbom.GraphConfig, c sbom.Classifications) error {
-				_, err := GenerateDocument301(g, c, time.Unix(1700000000, 0).UTC())
-				return err
-			},
-		} {
-			var out bytes.Buffer
-			warnings = &out
-			graph, cls := patchedGraph(t, tc.attr)
-			if err := generate(graph, cls); err != nil {
-				t.Fatalf("%s %s: %v", name, format, err)
-			}
-			if got := out.String(); (got != "") != tc.warn {
-				t.Errorf("%s %s: warnings = %q, want a warning: %v", name, format, got, tc.warn)
-			}
+		var out bytes.Buffer
+		warnings = &out
+		graph, cls := patchedGraph(t, tc.attr)
+		if _, err := GenerateDocument301(graph, cls, time.Unix(1700000000, 0).UTC()); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := out.String(); (got != "") != tc.warn {
+			t.Errorf("%s: warnings = %q, want a warning: %v", name, got, tc.warn)
 		}
 	}
 	warnings = os.Stderr
