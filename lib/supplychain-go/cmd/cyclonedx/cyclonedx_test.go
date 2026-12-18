@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -95,6 +96,59 @@ func TestGenerateBOM_WithoutDownloadQualifierOmitsDistributionReference(t *testi
 	}
 	if publisher := (*bom.Components)[0].Publisher; publisher != "" {
 		t.Fatalf("Publisher = %q, want empty when no originator is declared", publisher)
+	}
+	if properties := (*bom.Components)[0].Properties; properties != nil {
+		t.Fatalf("Properties = %#v, want nil when no attribution notice or extra CPE is declared", properties)
+	}
+}
+
+func TestGenerateBOM_MapsAttributionNotice(t *testing.T) {
+	dir := t.TempDir()
+	noticePath := filepath.Join(dir, "NOTICE")
+	if err := os.WriteFile(noticePath, []byte("Example Product\nCopyright 2026 Example Corp.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	attrJSON, err := json.Marshal(map[string]any{
+		"files": []map[string]string{{"file": "NOTICE", "file_exec_path": noticePath}},
+		"text":  []string{"Additional attribution notice."},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	metadata := writeAgentMetadata(t, dir, map[string]string{
+		"build.bazel.attribute.attribution_notice": string(attrJSON),
+		"build.bazel.attribute.cpe":                `["cpe:2.3:a:acme:first:1.0.0:*:*:*:*:*:*:*","cpe:2.3:a:acme:second:1.0.0:*:*:*:*:*:*:*"]`,
+	})
+	bom, err := GenerateBOM(
+		sbom.GraphConfig{},
+		sbom.Classifications{Dependencies: sbom.DependencyNodes{
+			Direct: []sbom.NodeConfig{{Label: "//lib:dep", MetadataFile: metadata}},
+		}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	component := (*bom.Components)[0]
+	want := []cdx.Property{
+		{Name: "bazel:attribution_notice", Value: "Example Product\nCopyright 2026 Example Corp.\n"},
+		{Name: "bazel:attribution_notice", Value: "Additional attribution notice."},
+		{Name: "bazel:cpe", Value: "cpe:2.3:a:acme:second:1.0.0:*:*:*:*:*:*:*"},
+	}
+	if component.Properties == nil || !reflect.DeepEqual(*component.Properties, want) {
+		t.Fatalf("Properties = %#v, want %#v", component.Properties, want)
+	}
+	if component.Evidence != nil {
+		t.Fatalf("Evidence = %#v, want nil", component.Evidence)
+	}
+
+	for _, format := range []cdx.BOMFileFormat{cdx.BOMFileFormatJSON, cdx.BOMFileFormatXML} {
+		var buf bytes.Buffer
+		if err := cdx.NewBOMEncoder(&buf, format).EncodeVersion(bom, cdx.SpecVersion1_7); err != nil {
+			t.Fatalf("EncodeVersion(%v) error = %v", format, err)
+		}
+		if !strings.Contains(buf.String(), "bazel:attribution_notice") || !strings.Contains(buf.String(), "Additional attribution notice.") {
+			t.Fatalf("encoded BOM (%v) missing bazel:attribution_notice property:\n%s", format, buf.String())
+		}
 	}
 }
 

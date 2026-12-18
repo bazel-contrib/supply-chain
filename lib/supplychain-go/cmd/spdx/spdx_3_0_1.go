@@ -107,6 +107,17 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 		if licenseAttribute != nil {
 			licenseOf[pkg] = licenseAttribute
 		}
+		attributionNotice, err := supplychain.GetAttributionNoticeAttribute(pkgMetadata)
+		if err != nil {
+			return fmt.Errorf("error reading attribution notice of %s: %w", node.Label, err)
+		}
+		if attributionNotice != nil {
+			texts, err := attributionNotice.Texts()
+			if err != nil {
+				return fmt.Errorf("error reading attribution notice of %s: %w", node.Label, err)
+			}
+			pkg.AttributionTexts = texts
+		}
 		ancestors, err := supplychain.GetAncestorAttributes(pkgMetadata)
 		if err != nil {
 			return fmt.Errorf("error reading ancestors of %s: %w", node.Label, err)

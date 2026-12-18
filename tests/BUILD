@@ -6,6 +6,7 @@ load("@package_metadata//licenses/rules:license_exception_kind.bzl", "license_ex
 load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
 load("@package_metadata//purl:purl.bzl", "purl")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
+load("//:attribution_notice_failure_test.bzl", "attribution_notice_failure_test")
 load("//:custom_attribute_test.bzl", "custom_attribute_test")
 load("//:integrity_failure_test.bzl", "integrity_failure_test")
 load("//:license_exception_test.bzl", "license_exception_test")
@@ -310,6 +311,27 @@ integrity_failure_test(
     name = "integrity_wrong_size_test",
     message = "a sha256 digest has 32 bytes",
     values = ["sha256-AAAA"],
+)
+
+attribution_notice_failure_test(
+    name = "attribution_notice_empty_test",
+    message = "at least one of files or text must be set",
+)
+
+attribution_notice_failure_test(
+    name = "attribution_notice_empty_lists_test",
+    files = [],
+    message = "at least one of files or text must be set",
+    text = [],
+)
+
+attribution_notice_failure_test(
+    name = "attribution_notice_empty_text_entry_test",
+    message = "text entries must not be empty",
+    text = [
+        "Valid notice.",
+        "",
+    ],
 )
 
 # The expression of https://github.com/bazel-contrib/supply-chain/issues/298,
