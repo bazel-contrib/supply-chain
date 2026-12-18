@@ -207,9 +207,18 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 		if err != nil {
 			return cdx.Component{}, fmt.Errorf("error reading attribution notice of %s: %w", node.Label, err)
 		}
-		component.Evidence, err = evidenceOf(attributionNotice)
-		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading attribution notice of %s: %w", node.Label, err)
+		if attributionNotice != nil {
+			// CycloneDX has no dedicated attribution-notice field (`evidence` is
+			// for forensic/scanner findings), so notices are recorded as
+			// `bazel:attribution_notice` component properties.
+			texts, err := attributionNotice.Texts()
+			if err != nil {
+				return cdx.Component{}, fmt.Errorf("error reading attribution notice of %s: %w", node.Label, err)
+			}
+			for _, text := range texts {
+				properties := append(valueOrEmpty(component.Properties), cdx.Property{Name: "bazel:attribution_notice", Value: text})
+				component.Properties = &properties
+			}
 		}
 
 		integrity, err := supplychain.GetIntegrityAttribute(pkgMetadata)
@@ -581,25 +590,4 @@ func publisherOf(originator *supplychain.PackageAgent) string {
 		return ""
 	}
 	return originator.Name
-}
-
-// evidenceOf converts the attribution notice attribute of a package to
-// CycloneDX component evidence copyright entries, or returns nil if it has
-// none.
-func evidenceOf(attribute *supplychain.AttributionNoticeAttribute) (*cdx.Evidence, error) {
-	if attribute == nil {
-		return nil, nil
-	}
-	texts, err := attribute.Texts()
-	if err != nil {
-		return nil, err
-	}
-	if len(texts) == 0 {
-		return nil, nil
-	}
-	copyrights := make([]cdx.Copyright, len(texts))
-	for i, text := range texts {
-		copyrights[i] = cdx.Copyright{Text: text}
-	}
-	return &cdx.Evidence{Copyright: &copyrights}, nil
 }

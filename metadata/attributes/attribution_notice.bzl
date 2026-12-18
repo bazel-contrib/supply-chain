@@ -88,8 +88,8 @@ def attribution_notice(
     Both `files` and `text` entries are assumed to be UTF-8 encoded. At least
     one of `files` or `text` must be provided. SBOM generators report each file
     content (followed by any inline `text` entries, in declaration order) as
-    `software_attributionText` in SPDX 3.0.1 and as `evidence.copyright` entries
-    in CycloneDX 1.7.
+    `software_attributionText` in SPDX 3.0.1 and as `bazel:attribution_notice`
+    component properties in CycloneDX 1.7.
 
     Usage:
 

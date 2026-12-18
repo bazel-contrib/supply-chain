@@ -17,19 +17,6 @@
     },
     {
       "bom-ref": "pkg:generic/noticed@1.0.0",
-      "evidence": {
-        "copyright": [
-          {
-            "text": "Example Product\nCopyright 2026 Example Corp.\n"
-          },
-          {
-            "text": "This product includes Foo 1.2 (https://foo.example/).\n"
-          },
-          {
-            "text": "Additional inline attribution notice."
-          }
-        ]
-      },
       "licenses": [
         {
           "license": {
@@ -38,6 +25,20 @@
         }
       ],
       "name": "noticed",
+      "properties": [
+        {
+          "name": "bazel:attribution_notice",
+          "value": "Example Product\nCopyright 2026 Example Corp.\n"
+        },
+        {
+          "name": "bazel:attribution_notice",
+          "value": "This product includes Foo 1.2 (https://foo.example/).\n"
+        },
+        {
+          "name": "bazel:attribution_notice",
+          "value": "Additional inline attribution notice."
+        }
+      ],
       "purl": "pkg:generic/noticed@1.0.0",
       "type": "library",
       "version": "1.0.0"

@@ -726,7 +726,7 @@ sbom_golden_test(
 # Attribution notices (such as `NOTICE` and `THIRD-PARTY-NOTICES` files, plus
 # inline text) on an Apache-2.0 package. SPDX 3.0.1 reports them in declaration
 # order as `software_attributionText`; CycloneDX 1.7 reports them as
-# `evidence.copyright` entries.
+# `bazel:attribution_notice` component properties.
 license(
     name = "noticed_license",
     kind = "@package_metadata//licenses/spdx:Apache-2.0",

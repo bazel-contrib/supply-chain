@@ -97,8 +97,8 @@ func TestGenerateBOM_WithoutDownloadQualifierOmitsDistributionReference(t *testi
 	if publisher := (*bom.Components)[0].Publisher; publisher != "" {
 		t.Fatalf("Publisher = %q, want empty when no originator is declared", publisher)
 	}
-	if evidence := (*bom.Components)[0].Evidence; evidence != nil {
-		t.Fatalf("Evidence = %#v, want nil when no attribution notice is declared", evidence)
+	if properties := (*bom.Components)[0].Properties; properties != nil {
+		t.Fatalf("Properties = %#v, want nil when no attribution notice or extra CPE is declared", properties)
 	}
 }
 
@@ -117,6 +117,7 @@ func TestGenerateBOM_MapsAttributionNotice(t *testing.T) {
 	}
 	metadata := writeAgentMetadata(t, dir, map[string]string{
 		"build.bazel.attribute.attribution_notice": string(attrJSON),
+		"build.bazel.attribute.cpe":                `["cpe:2.3:a:acme:first:1.0.0:*:*:*:*:*:*:*","cpe:2.3:a:acme:second:1.0.0:*:*:*:*:*:*:*"]`,
 	})
 	bom, err := GenerateBOM(
 		sbom.GraphConfig{},
@@ -128,12 +129,16 @@ func TestGenerateBOM_MapsAttributionNotice(t *testing.T) {
 		t.Fatal(err)
 	}
 	component := (*bom.Components)[0]
-	want := []cdx.Copyright{
-		{Text: "Example Product\nCopyright 2026 Example Corp.\n"},
-		{Text: "Additional attribution notice."},
+	want := []cdx.Property{
+		{Name: "bazel:attribution_notice", Value: "Example Product\nCopyright 2026 Example Corp.\n"},
+		{Name: "bazel:attribution_notice", Value: "Additional attribution notice."},
+		{Name: "bazel:cpe", Value: "cpe:2.3:a:acme:second:1.0.0:*:*:*:*:*:*:*"},
 	}
-	if component.Evidence == nil || component.Evidence.Copyright == nil || !reflect.DeepEqual(*component.Evidence.Copyright, want) {
-		t.Fatalf("Evidence = %#v, want Copyright %#v", component.Evidence, want)
+	if component.Properties == nil || !reflect.DeepEqual(*component.Properties, want) {
+		t.Fatalf("Properties = %#v, want %#v", component.Properties, want)
+	}
+	if component.Evidence != nil {
+		t.Fatalf("Evidence = %#v, want nil", component.Evidence)
 	}
 
 	for _, format := range []cdx.BOMFileFormat{cdx.BOMFileFormatJSON, cdx.BOMFileFormatXML} {
@@ -141,8 +146,8 @@ func TestGenerateBOM_MapsAttributionNotice(t *testing.T) {
 		if err := cdx.NewBOMEncoder(&buf, format).EncodeVersion(bom, cdx.SpecVersion1_7); err != nil {
 			t.Fatalf("EncodeVersion(%v) error = %v", format, err)
 		}
-		if !strings.Contains(buf.String(), "Additional attribution notice.") {
-			t.Fatalf("encoded BOM (%v) missing attribution notice:\n%s", format, buf.String())
+		if !strings.Contains(buf.String(), "bazel:attribution_notice") || !strings.Contains(buf.String(), "Additional attribution notice.") {
+			t.Fatalf("encoded BOM (%v) missing bazel:attribution_notice property:\n%s", format, buf.String())
 		}
 	}
 }
