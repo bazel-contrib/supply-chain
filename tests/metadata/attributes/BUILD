@@ -1,6 +1,7 @@
 load("@bazel_skylib//rules:diff_test.bzl", "diff_test")
 load("@jq.bzl//jq:jq.bzl", "jq")
 load("@package_metadata//attributes:ancestor.bzl", "ancestor")
+load("@package_metadata//attributes:attribution_notice.bzl", "attribution_notice")
 load("@package_metadata//attributes:copyright_notice.bzl", "copyright_notice")
 load("@package_metadata//attributes:cpe.bzl", "cpe")
 load("@package_metadata//attributes:integrity.bzl", "integrity")
@@ -218,3 +219,43 @@ diff_test(
     file1 = "testdata/ancestor/upstream.json",
     file2 = ":ancestor.upstream.actual",
 )
+
+[
+    [
+        attribution_notice(
+            name = "attribution_notice.{}".format(name),
+            files = files,
+            text = text,
+        ),
+        diff_test(
+            name = "attribution_notice.{}.test".format(name),
+            file1 = ":attribution_notice.{}".format(name),
+            file2 = "testdata/attribution_notice/{}.json".format(name),
+        ),
+    ]
+    for name, files, text in [
+        (
+            "files-only",
+            [
+                "testdata/attribution_notice/NOTICE",
+                "testdata/attribution_notice/THIRD-PARTY-NOTICES",
+            ],
+            None,
+        ),
+        (
+            "text-only",
+            None,
+            ["This product includes software developed at The Apache Software Foundation (https://www.apache.org/)."],
+        ),
+        (
+            "both",
+            ["testdata/attribution_notice/NOTICE"],
+            ["Inline attribution notice."],
+        ),
+        (
+            "external",
+            ["@rules_license//:LICENSE"],
+            None,
+        ),
+    ]
+]

@@ -17,6 +17,7 @@ go_library(
     srcs = [
         "agent.go",
         "ancestor.go",
+        "attribution_notice.go",
         "cpe.go",
         "integrity.go",
         "license.go",
@@ -36,6 +37,7 @@ go_test(
     name = "supplychain-go_test",
     srcs = [
         "ancestor_test.go",
+        "attribution_notice_test.go",
         "integrity_test.go",
         "license_test.go",
         "package_metadata_test.go",

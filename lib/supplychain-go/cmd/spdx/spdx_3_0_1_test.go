@@ -124,6 +124,41 @@ func TestGenerateDocument301_DeduplicatesIdenticalAgents(t *testing.T) {
 	}
 }
 
+func TestGenerateDocument301_MapsAttributionNotice(t *testing.T) {
+	dir := t.TempDir()
+	noticePath := filepath.Join(dir, "NOTICE")
+	if err := os.WriteFile(noticePath, []byte("Example Product\nCopyright 2026 Example Corp.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	attrJSON, err := json.Marshal(map[string]any{
+		"files": []map[string]string{{"file": "NOTICE", "file_exec_path": noticePath}},
+		"text":  []string{"Additional attribution notice."},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	metadata := writeAgentMetadata301(t, dir, map[string]string{
+		"build.bazel.attribute.attribution_notice": string(attrJSON),
+	})
+	doc := generateAgentDocument301(t, metadata)
+	pkg := agentPackage301(t, doc)
+	want := []string{
+		"Example Product\nCopyright 2026 Example Corp.\n",
+		"Additional attribution notice.",
+	}
+	if len(pkg.AttributionTexts) != len(want) || pkg.AttributionTexts[0] != want[0] || pkg.AttributionTexts[1] != want[1] {
+		t.Fatalf("AttributionTexts = %#v, want %#v", pkg.AttributionTexts, want)
+	}
+
+	var serialized strings.Builder
+	if err := writeDocument(doc, &serialized); err != nil {
+		t.Fatalf("writeDocument() error = %v", err)
+	}
+	if !strings.Contains(serialized.String(), `"software_attributionText"`) {
+		t.Fatalf("serialized JSON-LD missing software_attributionText:\n%s", serialized.String())
+	}
+}
+
 func generateAgentDocument301(t *testing.T, metadata string) *spdx.Document {
 	t.Helper()
 	doc, err := GenerateDocument301(

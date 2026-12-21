@@ -3,6 +3,7 @@
 
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@package_metadata//attributes:ancestor.bzl", "ancestor")
+load("@package_metadata//attributes:attribution_notice.bzl", "attribution_notice")
 load("@package_metadata//attributes:cpe.bzl", "cpe")
 load("@package_metadata//licenses/rules:license.bzl", "license")
 load("@package_metadata//licenses/rules:license_conjunction.bzl", "license_conjunction")
@@ -720,4 +721,73 @@ sbom_golden_test(
     name = "ancestor_cyclonedx_golden_test",
     golden = "testdata/ancestor_cyclonedx.json",
     report = ":ancestor_cyclonedx",
+)
+
+# Attribution notices (such as `NOTICE` and `THIRD-PARTY-NOTICES` files, plus
+# inline text) on an Apache-2.0 package. SPDX 3.0.1 reports them in declaration
+# order as `software_attributionText`; CycloneDX 1.7 reports them as
+# `bazel:attribution_notice` component properties.
+license(
+    name = "noticed_license",
+    kind = "@package_metadata//licenses/spdx:Apache-2.0",
+)
+
+attribution_notice(
+    name = "noticed_attribution",
+    files = [
+        "testdata/notices/NOTICE",
+        "testdata/notices/THIRD-PARTY-NOTICES",
+    ],
+    text = ["Additional inline attribution notice."],
+)
+
+package_metadata(
+    name = "noticed_metadata",
+    attributes = [
+        ":noticed_license",
+        ":noticed_attribution",
+    ],
+    purl = "pkg:generic/noticed@1.0.0",
+)
+
+filegroup(
+    name = "noticed",
+    applicable_licenses = [":noticed_metadata"],
+)
+
+filegroup(
+    name = "attribution_notice_app",
+    srcs = [
+        ":download_url",
+        ":noticed",
+    ],
+    applicable_licenses = [":app_metadata"],
+)
+
+sbom(
+    name = "attribution_notice_sbom",
+    target = ":attribution_notice_app",
+)
+
+spdx(
+    name = "attribution_notice_spdx",
+    format = "json-ld",
+    sbom = ":attribution_notice_sbom",
+)
+
+sbom_golden_test(
+    name = "attribution_notice_spdx_golden_test",
+    golden = "testdata/attribution_notice_spdx.json",
+    report = ":attribution_notice_spdx",
+)
+
+cyclonedx(
+    name = "attribution_notice_cyclonedx",
+    sbom = ":attribution_notice_sbom",
+)
+
+sbom_golden_test(
+    name = "attribution_notice_cyclonedx_golden_test",
+    golden = "testdata/attribution_notice_cyclonedx.json",
+    report = ":attribution_notice_cyclonedx",
 )

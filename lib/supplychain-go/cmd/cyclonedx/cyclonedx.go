@@ -203,6 +203,24 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 			return cdx.Component{}, fmt.Errorf("error reading the license texts of %s: %w", node.Label, err)
 		}
 
+		attributionNotice, err := supplychain.GetAttributionNoticeAttribute(pkgMetadata)
+		if err != nil {
+			return cdx.Component{}, fmt.Errorf("error reading attribution notice of %s: %w", node.Label, err)
+		}
+		if attributionNotice != nil {
+			// CycloneDX has no dedicated attribution-notice field (`evidence` is
+			// for forensic/scanner findings), so notices are recorded as
+			// `bazel:attribution_notice` component properties.
+			texts, err := attributionNotice.Texts()
+			if err != nil {
+				return cdx.Component{}, fmt.Errorf("error reading attribution notice of %s: %w", node.Label, err)
+			}
+			for _, text := range texts {
+				properties := append(valueOrEmpty(component.Properties), cdx.Property{Name: "bazel:attribution_notice", Value: text})
+				component.Properties = &properties
+			}
+		}
+
 		integrity, err := supplychain.GetIntegrityAttribute(pkgMetadata)
 		if err != nil {
 			return cdx.Component{}, fmt.Errorf("error reading integrity of %s: %w", node.Label, err)

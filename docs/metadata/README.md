@@ -70,6 +70,7 @@ If you are a module author and want to annotate your module, you will need :
     The attributes provided by this module are:
 
       - [license](./licenses/rules/license.md#license) — the license the package is available under.
+      - [attribution_notice](./attributes/attribution_notice.md#attribution_notice) — the attribution notices (such as `NOTICE` or `THIRD-PARTY-NOTICES` files) of the package.
       - [copyright_notice](./attributes/copyright_notice.md#copyright_notice) — the copyright notices of the package.
       - [cpe](./attributes/cpe.md#cpe) — the [CPE](https://en.wikipedia.org/wiki/Common_Platform_Enumeration)s of the package.
       - [supplier](./attributes/supplier.md#supplier) — the entity that distributes the package.
@@ -165,6 +166,7 @@ Where a package has a `defs.bzl` (e.g., `@package_metadata//:defs.bzl`), it re-e
 ### Attributes
 
   - [@package_metadata//attributes:defs.bzl](./attributes/defs.md)
+  - [@package_metadata//attributes:attribution_notice.bzl](./attributes/attribution_notice.md)
   - [@package_metadata//attributes:copyright_notice.bzl](./attributes/copyright_notice.md)
   - [@package_metadata//attributes:cpe.bzl](./attributes/cpe.md)
   - [@package_metadata//attributes:supplier.bzl](./attributes/supplier.md)
