@@ -273,3 +273,33 @@ func TestHashesOf(t *testing.T) {
 		t.Error("hashesOf(malformed) succeeded, want an error")
 	}
 }
+
+func TestGenerateBOM_MapsCopyrightNotice(t *testing.T) {
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		name       string
+		attributes map[string]string
+		want       string
+	}{
+		{"declared", map[string]string{
+			"build.bazel.attribute.copyright_notice": `["Copyright © 2026 The authors","Copyright © 1999 A. Cöntributor"]`,
+		}, "Copyright © 2026 The authors\nCopyright © 1999 A. Cöntributor"},
+		{"absent", nil, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			metadata := writeAgentMetadata(t, dir, tc.attributes)
+			bom, err := GenerateBOM(
+				sbom.GraphConfig{},
+				sbom.Classifications{Dependencies: sbom.DependencyNodes{
+					Direct: []sbom.NodeConfig{{Label: "//lib:dep", MetadataFile: metadata}},
+				}},
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := (*bom.Components)[0].Copyright; got != tc.want {
+				t.Fatalf("Copyright = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

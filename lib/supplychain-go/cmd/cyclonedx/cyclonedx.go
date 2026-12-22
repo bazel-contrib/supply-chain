@@ -253,6 +253,12 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 			}
 			component.Pedigree.Ancestors = &ancestorComponents
 		}
+		copyrightAttribute, err := supplychain.GetCopyrightNoticeAttribute(pkgMetadata)
+		if err != nil {
+			return cdx.Component{}, fmt.Errorf("error reading copyright notice of %s: %w", node.Label, err)
+		}
+		component.Copyright = copyrightAttribute.Text()
+
 		supplierAttribute, err := supplychain.GetSupplierAttribute(pkgMetadata)
 		if err != nil {
 			return cdx.Component{}, fmt.Errorf("error reading supplier of %s: %w", node.Label, err)

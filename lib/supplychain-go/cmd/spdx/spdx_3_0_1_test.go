@@ -178,3 +178,22 @@ func writeAgentMetadata301(t *testing.T, dir string, agents map[string]string) s
 	}
 	return path
 }
+
+func TestGenerateDocument301_MapsCopyrightNotice(t *testing.T) {
+	dir := t.TempDir()
+	metadata := writeAgentMetadata301(t, dir, map[string]string{
+		"build.bazel.attribute.copyright_notice": `["Copyright © 2026 The authors","Copyright © 1999 A. Cöntributor"]`,
+	})
+	pkg := agentPackage301(t, generateAgentDocument301(t, metadata))
+	if want := "Copyright © 2026 The authors\nCopyright © 1999 A. Cöntributor"; pkg.CopyrightText != want {
+		t.Fatalf("CopyrightText = %q, want %q", pkg.CopyrightText, want)
+	}
+}
+
+func TestGenerateDocument301_AbsentCopyrightNoticeIsOmitted(t *testing.T) {
+	dir := t.TempDir()
+	pkg := agentPackage301(t, generateAgentDocument301(t, writeAgentMetadata301(t, dir, nil)))
+	if pkg.CopyrightText != "" {
+		t.Fatalf("CopyrightText = %q, want empty", pkg.CopyrightText)
+	}
+}

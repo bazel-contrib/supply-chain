@@ -3,6 +3,7 @@
 
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@package_metadata//attributes:ancestor.bzl", "ancestor")
+load("@package_metadata//attributes:copyright_notice.bzl", "copyright_notice")
 load("@package_metadata//attributes:cpe.bzl", "cpe")
 load("@package_metadata//licenses/rules:license.bzl", "license")
 load("@package_metadata//licenses/rules:license_conjunction.bzl", "license_conjunction")
@@ -720,4 +721,59 @@ sbom_golden_test(
     name = "ancestor_cyclonedx_golden_test",
     golden = "testdata/ancestor_cyclonedx.json",
     report = ":ancestor_cyclonedx",
+)
+
+# The copyright notices of a package are reported as the CycloneDX `copyright`
+# and the SPDX `copyrightText`, one notice per line.
+copyright_notice(
+    name = "copyrighted_notice",
+    text = [
+        "Copyright © 2026 The authors of this stuff.",
+        "Copyright © 1999 A. Cöntributor",
+    ],
+)
+
+package_metadata(
+    name = "copyrighted_metadata",
+    attributes = [":copyrighted_notice"],
+    purl = "pkg:generic/copyrighted@1.0.0",
+)
+
+filegroup(
+    name = "copyrighted",
+    applicable_licenses = [":copyrighted_metadata"],
+)
+
+filegroup(
+    name = "copyright_app",
+    srcs = [":copyrighted"],
+    applicable_licenses = [":app_metadata"],
+)
+
+sbom(
+    name = "copyright_sbom",
+    target = ":copyright_app",
+)
+
+spdx(
+    name = "copyright_spdx",
+    format = "json-ld",
+    sbom = ":copyright_sbom",
+)
+
+sbom_golden_test(
+    name = "copyright_spdx_golden_test",
+    golden = "testdata/copyright_spdx.json",
+    report = ":copyright_spdx",
+)
+
+cyclonedx(
+    name = "copyright_cyclonedx",
+    sbom = ":copyright_sbom",
+)
+
+sbom_golden_test(
+    name = "copyright_cyclonedx_golden_test",
+    golden = "testdata/copyright_cyclonedx.json",
+    report = ":copyright_cyclonedx",
 )

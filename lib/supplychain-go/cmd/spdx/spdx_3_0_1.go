@@ -131,6 +131,11 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 		if originatorAttribute != nil {
 			originatorOf[pkg] = originatorAttribute
 		}
+		copyrightAttribute, err := supplychain.GetCopyrightNoticeAttribute(pkgMetadata)
+		if err != nil {
+			return fmt.Errorf("error reading copyright notice of %s: %w", node.Label, err)
+		}
+		pkg.CopyrightText = copyrightAttribute.Text()
 		packages = append(packages, pkg)
 		labelToPackage[node.Label] = pkg
 		return nil
