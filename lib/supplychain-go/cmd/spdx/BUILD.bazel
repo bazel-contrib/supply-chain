@@ -36,6 +36,7 @@ go_test(
         "main_test.go",
         "patch_test.go",
         "spdx_3_0_1_test.go",
+        "vcs_test.go",
     ],
     embed = [":spdx_lib"],
     deps = [

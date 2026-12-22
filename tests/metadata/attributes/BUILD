@@ -7,6 +7,7 @@ load("@package_metadata//attributes:integrity.bzl", "integrity")
 load("@package_metadata//attributes:originator.bzl", "originator")
 load("@package_metadata//attributes:patch.bzl", "patch")
 load("@package_metadata//attributes:supplier.bzl", "supplier")
+load("@package_metadata//attributes:vcs.bzl", "vcs")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 
 [
@@ -218,3 +219,23 @@ diff_test(
     file1 = "testdata/ancestor/upstream.json",
     file2 = ":ancestor.upstream.actual",
 )
+
+[
+    [
+        vcs(
+            name = "vcs.{}".format(name),
+            revision = revision,
+            type = vcs_type,
+            url = url,
+        ),
+        diff_test(
+            name = "vcs.{}.test".format(name),
+            file1 = ":vcs.{}".format(name),
+            file2 = "testdata/vcs/{}.json".format(name),
+        ),
+    ]
+    for name, vcs_type, url, revision in [
+        ("valid-1", "git", "https://github.com/acmecorp/coyote", "9c21e8229f8052c43d71313a07bb208b5db706f4"),
+        ("valid-2", "hg", "https://hg.example.com/internal/tool", None),
+    ]
+]

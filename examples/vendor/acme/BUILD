@@ -5,6 +5,7 @@ load("@package_metadata//attributes:integrity.bzl", "integrity")
 load("@package_metadata//attributes:originator.bzl", "originator")
 load("@package_metadata//attributes:patch.bzl", "patch")
 load("@package_metadata//attributes:supplier.bzl", "supplier")
+load("@package_metadata//attributes:vcs.bzl", "vcs")
 load("@package_metadata//licenses/rules:license.bzl", "license")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
@@ -22,6 +23,7 @@ package_metadata(
         ":fix_cve",
         ":supplier",
         ":originator",
+        ":vcs",
     ],
     purl = "pkg:github/acmecorp/coyote@3.1.4?download_url=https://github.com/acmecorp/coyote/archive/refs/tags/3.1.4.tar.gz",
 )
@@ -44,6 +46,26 @@ originator(
     email = "coyote@acme.example",
     entity_name = "A. Coyote",
     type = "person",
+)
+
+# Where the source code comes from. A dependency fetched with
+#
+#     git_repository(
+#         name = "coyote",
+#         remote = "https://github.com/acmecorp/coyote.git",
+#         commit = "9c21e8229f8052c43d71313a07bb208b5db706f4",
+#         patches = [":fix_coyote.patch"],
+#     )
+#
+# is described by a `vcs` with the `remote` and the `commit` (the `patch`
+# targets below describe the `patches`). Reports list it as a `vcs` external
+# reference, `git+<url>@<revision>`. The `vcs` needs no purl qualifier, so a
+# component built from sources of your own organization can declare one too.
+# Illustrative commit: this example does not fetch the repository.
+vcs(
+    name = "vcs",
+    revision = "9c21e8229f8052c43d71313a07bb208b5db706f4",
+    url = "https://github.com/acmecorp/coyote.git",
 )
 
 # The default license for an entire package is typically named "license".

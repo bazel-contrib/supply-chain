@@ -8,6 +8,7 @@ load("@package_metadata//purl:purl.bzl", "purl")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 load("//:custom_attribute_test.bzl", "custom_attribute_test")
 load("//:integrity_failure_test.bzl", "integrity_failure_test")
+load("//:vcs_failure_test.bzl", "vcs_failure_test")
 load("//:license_exception_test.bzl", "license_exception_test")
 load("//:license_expression_analysis_test.bzl", "license_expression_case_test", "license_group_failure_test", "license_expression_custom_kinds_test", "license_expression_failure_test", "license_expression_graph_test", "license_expression_or_later_test", "license_expression_parsing_tests")
 load("//:license_json_test.bzl", "license_json_test")
@@ -541,4 +542,23 @@ license_json_test(
     name = "license_json_nested_group_text_test",
     expected = "testdata/nested_text_parent.license.json",
     license = ":nested_text_parent",
+)
+
+vcs_failure_test(
+    name = "vcs_without_url_test",
+    message = "url must not be empty",
+    url = "",
+)
+
+vcs_failure_test(
+    name = "vcs_url_with_password_test",
+    message = "url must not embed credentials",
+    url = "https://user:secret@example.com/repo.git",
+)
+
+vcs_failure_test(
+    name = "vcs_revision_with_space_test",
+    message = "revision must not contain spaces",
+    revision = "main branch",
+    url = "https://example.com/repo.git",
 )

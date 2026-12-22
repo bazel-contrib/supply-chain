@@ -265,6 +265,18 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 		}
 		component.Publisher = publisherOf(originatorAttribute)
 
+		vcsAttribute, err := supplychain.GetVCSAttribute(pkgMetadata)
+		if err != nil {
+			return cdx.Component{}, fmt.Errorf("error reading vcs of %s: %w", node.Label, err)
+		}
+		if vcsAttribute != nil {
+			references := append(valueOrEmpty(component.ExternalReferences), cdx.ExternalReference{
+				Type: cdx.ERTypeVCS,
+				URL:  vcsAttribute.Locator(),
+			})
+			component.ExternalReferences = &references
+		}
+
 		labelToBOMRef[node.Label] = bomRef
 		return component, nil
 	}

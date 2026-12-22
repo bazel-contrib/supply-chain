@@ -23,6 +23,9 @@ The SBOM example reports on `//lib:lib_with_third_party_deps`, which depends on
 declares its own package URL, version, and license metadata.
 Its package metadata also declares an ACME supplier and a person originator;
 the generated SBOM reports show the fields each supported format can represent.
+It also declares the git repository and commit its source comes from, the way a
+`git_repository` call with `remote` and `commit` would, next to the patches it
+applies.
 
 ## Generate an SBOM
 
