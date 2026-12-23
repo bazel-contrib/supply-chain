@@ -3,6 +3,15 @@
   "@graph": [
     {
       "creationInfo": "_:CreationInfo-1",
+      "expandedlicensing_member": [
+        "https://spdx.org/licenses/MIT",
+        "https://spdx.org/licenses/Apache-2.0"
+      ],
+      "spdxId": "SPDXRef:DisjunctiveLicenseSet-1",
+      "type": "expandedlicensing_DisjunctiveLicenseSet"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
       "name": "Bazel Supply Chain Tools SPDX generator",
       "spdxId": "SPDXRef:SoftwareAgent-1",
       "type": "SoftwareAgent"
@@ -12,6 +21,22 @@
       "name": "Bazel Supply Chain Tools SPDX generator",
       "spdxId": "SPDXRef:Tool-1",
       "type": "Tool"
+    },
+    {
+      "annotationType": "other",
+      "creationInfo": "_:CreationInfo-1",
+      "spdxId": "SPDXRef:annotation-0",
+      "statement": "Copyright notice of license MIT: Copyright © 2026 The authors of this stuff.",
+      "subject": "SPDXRef:dep-1",
+      "type": "Annotation"
+    },
+    {
+      "annotationType": "other",
+      "creationInfo": "_:CreationInfo-1",
+      "spdxId": "SPDXRef:annotation-1",
+      "statement": "Copyright notice of license Apache-2.0: Copyright © 1999 A. Cöntributor",
+      "subject": "SPDXRef:dep-1",
+      "type": "Annotation"
     },
     {
       "creationInfo": "_:CreationInfo-1",
@@ -42,12 +67,28 @@
     },
     {
       "creationInfo": "_:CreationInfo-1",
+      "from": "SPDXRef:dep-1",
+      "relationshipType": "hasDeclaredLicense",
+      "spdxId": "SPDXRef:rel-1",
+      "to": [
+        "SPDXRef:DisjunctiveLicenseSet-1"
+      ],
+      "type": "Relationship"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
       "element": [
+        "SPDXRef:DisjunctiveLicenseSet-1",
         "SPDXRef:SoftwareAgent-1",
         "SPDXRef:Tool-1",
+        "SPDXRef:annotation-0",
+        "SPDXRef:annotation-1",
         "SPDXRef:dep-0",
         "SPDXRef:dep-1",
-        "SPDXRef:rel-0"
+        "SPDXRef:rel-0",
+        "SPDXRef:rel-1",
+        "https://spdx.org/licenses/Apache-2.0",
+        "https://spdx.org/licenses/MIT"
       ],
       "rootElement": [
         "SPDXRef:dep-0"
@@ -72,9 +113,23 @@
     },
     {
       "creationInfo": "_:CreationInfo-1",
+      "name": "Apache-2.0",
+      "simplelicensing_licenseText": "NOASSERTION",
+      "spdxId": "https://spdx.org/licenses/Apache-2.0",
+      "type": "expandedlicensing_ListedLicense"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
       "name": "CC0-1.0",
       "simplelicensing_licenseText": "NOASSERTION",
       "spdxId": "https://spdx.org/licenses/CC0-1.0",
+      "type": "expandedlicensing_ListedLicense"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
+      "name": "MIT",
+      "simplelicensing_licenseText": "NOASSERTION",
+      "spdxId": "https://spdx.org/licenses/MIT",
       "type": "expandedlicensing_ListedLicense"
     },
     {

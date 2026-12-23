@@ -33,13 +33,15 @@ LicenseNodeInfo = provider(
     },
 )
 
-def _identifier_json(info, text = None):
+def _identifier_json(info, text = None, copyright = None):
     """Returns the JSON of a license identifier, flagging non-SPDX identifiers as custom."""
     result = {"identifier": info.identifier, "name": info.name}
     if SPDX_IDS.get(info.identifier.lower()) != info.identifier:
         result["custom"] = True
     if text:
         result["text"] = text.path
+    if copyright:
+        result["copyright"] = copyright
     return result
 
 def _find(identifier, kinds, exception):
@@ -110,9 +112,12 @@ def _license_impl(ctx):
     text = ctx.file.text
     fallback = ctx.file.fallback_text
     leaf = LicenseExpressionInfo(kind = kind, or_later = ctx.attr.or_later, text = text)
+    for notice in ctx.attr.copyright_notices:
+        if not notice.strip():
+            fail("`copyright_notices` must not have an empty notice")
 
     def leaf_json(with_text):
-        result = {"kind": _identifier_json(kind, text if with_text else None)}
+        result = {"kind": _identifier_json(kind, text if with_text else None, ctx.attr.copyright_notices)}
         if ctx.attr.or_later:
             result["or_later"] = True
         return result
@@ -138,6 +143,7 @@ def _license_impl(ctx):
 license_rule = rule(
     implementation = _license_impl,
     attrs = {
+        "copyright_notices": attr.string_list(),
         "exception": attr.label(providers = [LicenseExceptionInfo]),
         "expression": attr.string(),
         "identifier": attr.string(),

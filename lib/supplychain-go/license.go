@@ -65,6 +65,9 @@ type LicenseKind struct {
 	// Text is the path of the license file of this identifier, set by the
 	// rule when the identifier has an entry in `texts`.
 	Text string `json:"text,omitempty"`
+	// Copyright holds the copyright notices that apply to this license of the
+	// package, set by the rule from `copyright_notices`.
+	Copyright []string `json:"copyright,omitempty"`
 }
 
 // IsCustom returns whether the kind is not part of the SPDX license list.
@@ -88,6 +91,11 @@ func (k LicenseKind) RefID(exception bool) string {
 // validate checks that custom identifiers only use the characters of an SPDX
 // idstring (letters, digits, `.` and `-`) after their optional prefix.
 func (k LicenseKind) validate() error {
+	for _, notice := range k.Copyright {
+		if strings.TrimSpace(notice) == "" {
+			return fmt.Errorf("invalid copyright notice of license %q: notices must not be empty", k.Identifier)
+		}
+	}
 	if !k.IsCustom() {
 		return nil
 	}
@@ -261,4 +269,26 @@ func (e LicenseExpression) Kinds() []LicenseKind {
 	}
 	walk(e)
 	return kinds
+}
+
+// LicenseCopyright is a copyright notice that applies to one license of a
+// package.
+type LicenseCopyright struct {
+	// License is the identifier of the license as written in the SPDX
+	// expression of the package, e.g. `MIT` or `LicenseRef-acme`.
+	License string
+	// Notice is the copyright notice.
+	Notice string
+}
+
+// CopyrightNotices returns the copyright notices declared on the licenses of
+// the expression, in order of appearance.
+func (a *LicenseAttribute) CopyrightNotices() []LicenseCopyright {
+	var notices []LicenseCopyright
+	for _, kind := range a.Expression.Kinds() {
+		for _, notice := range kind.Copyright {
+			notices = append(notices, LicenseCopyright{License: kind.RefID(false), Notice: notice})
+		}
+	}
+	return notices
 }

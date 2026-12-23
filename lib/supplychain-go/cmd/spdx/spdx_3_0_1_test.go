@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -195,5 +196,33 @@ func TestGenerateDocument301_AbsentCopyrightNoticeIsOmitted(t *testing.T) {
 	pkg := agentPackage301(t, generateAgentDocument301(t, writeAgentMetadata301(t, dir, nil)))
 	if pkg.CopyrightText != "" {
 		t.Fatalf("CopyrightText = %q, want empty", pkg.CopyrightText)
+	}
+}
+
+func TestGenerateDocument301_AnnotatesLicenseCopyrightNotices(t *testing.T) {
+	metadata := writeAgentMetadata301(t, t.TempDir(), map[string]string{
+		"build.bazel.attribute.license": `{"label":"//:l","expression":{"operator":"OR","operands":[{"kind":{"identifier":"MIT","name":"MIT License","copyright":["Copyright © 2026 The authors"]}},{"kind":{"identifier":"Apache-2.0","name":"Apache License 2.0","copyright":["Copyright © 2019 A. Cöntributor","Copyright © 2020 B. Cöntributor"]}}]}}`,
+	})
+	doc := generateAgentDocument301(t, metadata)
+	pkg := agentPackage301(t, doc)
+	if pkg.CopyrightText != "" {
+		t.Fatalf("CopyrightText = %q, want empty: license notices are not those of the package", pkg.CopyrightText)
+	}
+	var got []string
+	for _, element := range doc.RootElements[0].(*spdx.SBOM).Elements {
+		if a, ok := element.(*spdx.Annotation); ok {
+			if a.Subject != spdx.AnyElement(pkg) || a.Type != spdx.AnnotationType_Other {
+				t.Fatalf("annotation = %#v, want an annotation of the package", a)
+			}
+			got = append(got, a.Statement)
+		}
+	}
+	want := []string{
+		"Copyright notice of license MIT: Copyright © 2026 The authors",
+		"Copyright notice of license Apache-2.0: Copyright © 2019 A. Cöntributor",
+		"Copyright notice of license Apache-2.0: Copyright © 2020 B. Cöntributor",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("annotations = %q, want %q", got, want)
 	}
 }

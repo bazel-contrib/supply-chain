@@ -5,7 +5,22 @@
     {
       "bom-ref": "pkg:generic/copyrighted@1.0.0",
       "copyright": "Copyright © 2026 The authors of this stuff.\nCopyright © 1999 A. Cöntributor",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
       "name": "copyrighted",
+      "properties": [
+        {
+          "name": "bazel:copyright:MIT",
+          "value": "Copyright © 2026 The authors of this stuff."
+        },
+        {
+          "name": "bazel:copyright:Apache-2.0",
+          "value": "Copyright © 1999 A. Cöntributor"
+        }
+      ],
       "purl": "pkg:generic/copyrighted@1.0.0",
       "type": "library",
       "version": "1.0.0"

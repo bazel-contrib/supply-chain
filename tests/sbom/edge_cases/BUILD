@@ -724,7 +724,18 @@ sbom_golden_test(
 )
 
 # The copyright notices of a package are reported as the CycloneDX `copyright`
-# and the SPDX `copyrightText`, one notice per line.
+# and the SPDX `copyrightText`, one notice per line. The notices of a license
+# are CycloneDX component properties and SPDX annotations, as neither format
+# has a copyright on a license.
+license(
+    name = "copyrighted_license",
+    copyright_notices = {
+        "MIT": ["Copyright © 2026 The authors of this stuff."],
+        "Apache-2.0": ["Copyright © 1999 A. Cöntributor"],
+    },
+    expression = "MIT OR Apache-2.0",
+)
+
 copyright_notice(
     name = "copyrighted_notice",
     text = [
@@ -735,7 +746,10 @@ copyright_notice(
 
 package_metadata(
     name = "copyrighted_metadata",
-    attributes = [":copyrighted_notice"],
+    attributes = [
+        ":copyrighted_license",
+        ":copyrighted_notice",
+    ],
     purl = "pkg:generic/copyrighted@1.0.0",
 )
 

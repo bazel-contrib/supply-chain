@@ -1,0 +1,19 @@
+{
+  "expression": {
+    "kind": {
+      "copyright": [
+        "Copyright © 2026 The authors"
+      ],
+      "identifier": "MIT",
+      "name": "MIT License"
+    }
+  },
+  "kind": {
+    "copyright": [
+      "Copyright © 2026 The authors"
+    ],
+    "identifier": "MIT",
+    "name": "MIT License"
+  },
+  "label": "@@//:copyright_notices_single_license"
+}

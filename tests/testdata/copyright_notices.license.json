@@ -1,0 +1,37 @@
+{
+  "expression": {
+    "operands": [
+      {
+        "kind": {
+          "copyright": [
+            "Copyright © 2026 The authors"
+          ],
+          "identifier": "MIT",
+          "name": "MIT License"
+        }
+      },
+      {
+        "exception": {
+          "identifier": "LLVM-exception",
+          "name": "LLVM Exception"
+        },
+        "operands": [
+          {
+            "kind": {
+              "copyright": [
+                "Copyright © 2019 A. Cöntributor",
+                "Copyright © 2020 B. Cöntributor"
+              ],
+              "identifier": "Apache-2.0",
+              "name": "Apache License 2.0"
+            }
+          }
+        ],
+        "operator": "WITH"
+      }
+    ],
+    "operator": "OR"
+  },
+  "kind": null,
+  "label": "@@//:copyright_notices_license"
+}

@@ -303,3 +303,30 @@ func TestGenerateBOM_MapsCopyrightNotice(t *testing.T) {
 		})
 	}
 }
+
+func TestGenerateBOM_MapsLicenseCopyrightNotices(t *testing.T) {
+	metadata := writeAgentMetadata(t, t.TempDir(), map[string]string{
+		"build.bazel.attribute.license": `{"label":"//:l","expression":{"operator":"OR","operands":[{"kind":{"identifier":"MIT","name":"MIT License","copyright":["Copyright © 2026 The authors"]}},{"kind":{"identifier":"Apache-2.0","name":"Apache License 2.0","copyright":["Copyright © 2019 A. Cöntributor","Copyright © 2020 B. Cöntributor"]}}]}}`,
+	})
+	bom, err := GenerateBOM(
+		sbom.GraphConfig{},
+		sbom.Classifications{Dependencies: sbom.DependencyNodes{
+			Direct: []sbom.NodeConfig{{Label: "//lib:dep", MetadataFile: metadata}},
+		}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	component := (*bom.Components)[0]
+	if component.Copyright != "" {
+		t.Fatalf("Copyright = %q, want empty: license notices are not those of the package", component.Copyright)
+	}
+	want := []cdx.Property{
+		{Name: "bazel:copyright:MIT", Value: "Copyright © 2026 The authors"},
+		{Name: "bazel:copyright:Apache-2.0", Value: "Copyright © 2019 A. Cöntributor"},
+		{Name: "bazel:copyright:Apache-2.0", Value: "Copyright © 2020 B. Cöntributor"},
+	}
+	if component.Properties == nil || !reflect.DeepEqual(*component.Properties, want) {
+		t.Fatalf("Properties = %#v, want %#v", component.Properties, want)
+	}
+}

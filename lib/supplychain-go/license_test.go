@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -45,5 +47,21 @@ func TestLicenseAttributeTexts(t *testing.T) {
 	}
 	if texts["Apache-2.0"] != "whole package" {
 		t.Errorf("Apache-2.0 = %q, want the text of the package", texts["Apache-2.0"])
+	}
+}
+
+func TestLicenseCopyrightNotices(t *testing.T) {
+	a, err := LicenseAttributeDescriptor.Parser(strings.NewReader(`{"label":"//:l","expression":{"operator":"AND","operands":[{"kind":{"identifier":"MIT","name":"MIT","copyright":["A"]}},{"kind":{"identifier":"acme","name":"ACME","custom":true,"copyright":["B","C"]}}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []LicenseCopyright{{"MIT", "A"}, {"LicenseRef-acme", "B"}, {"LicenseRef-acme", "C"}}
+	if got := a.CopyrightNotices(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("CopyrightNotices() = %#v, want %#v", got, want)
+	}
+
+	_, err = LicenseAttributeDescriptor.Parser(strings.NewReader(`{"expression":{"kind":{"identifier":"MIT","name":"MIT","copyright":[" "]}}}`))
+	if err == nil {
+		t.Fatal("an empty copyright notice must fail")
 	}
 }

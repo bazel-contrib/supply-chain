@@ -34,6 +34,7 @@ def license(
         expression = None,
         kinds = None,
         texts = None,
+        copyright_notices = None,
         exception = None,
         or_later = False,
         text = None,
@@ -244,6 +245,7 @@ def license(
     | `*.exception.identifier` | The `identifier` of a `license_exception_kind`, in its canonical spelling for SPDX identifiers. |
     | `*.exception.name` | The `full_name` of a `license_exception_kind`. |
     | `*.kind.text`, `*.exception.text` | The path of the license file of this identifier, relative to the execution root, the `text` of its `license` or `license_exception`, or its entry in `texts`. Absent if the identifier has none, in which case tools fall back to the top-level `text`: SPDX reports it for each such identifier, CycloneDX only when another identifier has a text of its own. A `license` that is the root of the attribute has its text in the top-level `text` instead, unless the declaration has both a `text` and a `texts` entry for it: then the entry stays on the license. A `text` on a `license_conjunction` or `license_disjunction` used by another group is the text of its identifiers that have none. |
+    | `*.kind.copyright` | The copyright notices that apply to this license of the package, a JSON array of strings: the `copyright_notices` of its `license`, or its entry in `copyright_notices`. Absent if it has none. Not available on exceptions. |
     | `*.kind.custom` | `true` if the identifier is not on the SPDX license list. Absent otherwise. |
     | `*.or_later` | `true` on a leaf that was followed by `+` in the `expression` (e.g., `GPL-3.0+`), meaning that the license or any later version applies. Absent otherwise. |
     | `kind` | Deprecated, for tools that predate `expression`. The `{"identifier", "name"}` kind when the license is a single license without `+`, otherwise `null`. Tools should read `expression` instead. |
@@ -284,6 +286,13 @@ def license(
         identifier in the expression. An entry for an identifier that is not in
         the expression fails the build. Identifiers without an entry fall back
         to `text`.
+      copyright_notices: The copyright notices that apply to this license of
+        the package, e.g. `["Copyright © 2026 The authors"]`. For a single
+        `kind`, a list of strings. For an `expression`, a dictionary from an
+        identifier of the expression (a license, not an exception) to a list of
+        strings, matched like `texts`; an entry for an identifier that is not a
+        license of the expression fails the build. The notices of the package
+        as a whole are declared with the `copyright_notice` attribute.
       text: The [File](https://bazel.build/rules/lib/builtins/File) with the
         text of the license.
 
@@ -296,6 +305,10 @@ def license(
 
     if texts and not expression:
         fail("`texts` requires an `expression`; use `text` for a single `kind`")
+    if type(copyright_notices) == "dict" and not expression:
+        fail("a dictionary of `copyright_notices` requires an `expression`; use a list for a single `kind`")
+    if type(copyright_notices) == "list" and expression and not kind:
+        fail("`copyright_notices` of an `expression` is a dictionary from an identifier to a list of notices")
     parsed = try_parse_license_expression(expression) if expression else None
     if not expression or kind or "error" in parsed:
         # A single license; or something the rule reports when it is
@@ -307,6 +320,7 @@ def license(
             kinds = kinds,
             exception = exception,
             or_later = or_later,
+            copyright_notices = copyright_notices if type(copyright_notices) == "list" else None,
             text = text,
             tags = tags,
             visibility = visibility,
@@ -338,6 +352,27 @@ def license(
         # same license.
         for match in matches:
             id_texts[match] = label
+
+    id_copyright = {}
+    license_ids = {}
+    stack = [parsed]
+    for _ in range(100000):
+        if not stack:
+            break
+        node = stack.pop()
+        if "operands" in node:
+            stack.extend(node["operands"])
+        elif node.get("operator") == "WITH":
+            stack.append(node["license"])
+        else:
+            license_ids[canonical_id(node["id"], SPDX_IDS).lower()] = True
+    for key, notices in (copyright_notices or {}).items():
+        wanted = canonical_id(key, SPDX_IDS).lower()
+        matches = [i for i in ids if i.lower() == wanted]
+        if not matches or wanted not in license_ids:
+            fail("`copyright_notices` has an entry for '{}', which is not a license of the expression '{}'; it has {}".format(key, expression, ", ".join([i for i in ids if i.lower() in license_ids])))
+        for match in matches:
+            id_copyright[match] = notices
 
     # The nodes of the expression, in order of appearance. Starlark forbids
     # recursion, so this is an explicit traversal.
@@ -412,6 +447,7 @@ def license(
             kinds = all_kinds,
             or_later = leaf["or_later"],
             exception = ":" + exception_target if exception_target else None,
+            copyright_notices = id_copyright.get(license_id),
             text = own_text or (text if is_root else None),
             fallback_text = text if is_root and own_text else None,
             **common

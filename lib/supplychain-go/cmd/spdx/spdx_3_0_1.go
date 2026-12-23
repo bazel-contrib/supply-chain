@@ -268,6 +268,25 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 	for _, agent := range agents.elements {
 		sbomElement.Elements = append(sbomElement.Elements, agent)
 	}
+	// SPDX has no copyright on a license: the notices of a license are
+	// annotations of the package.
+	annotations := 0
+	for _, pkg := range packages {
+		attribute, ok := licenseOf[pkg]
+		if !ok {
+			continue
+		}
+		for _, c := range attribute.CopyrightNotices() {
+			sbomElement.Elements = append(sbomElement.Elements, &spdx.Annotation{
+				ID:           fmt.Sprintf("annotation-%d", annotations),
+				CreationInfo: doc.CreationInfo,
+				Subject:      pkg,
+				Type:         spdx.AnnotationType_Other,
+				Statement:    fmt.Sprintf("Copyright notice of license %s: %s", c.License, c.Notice),
+			})
+			annotations++
+		}
+	}
 	for _, relationship := range relationships {
 		sbomElement.Elements = append(sbomElement.Elements, relationship)
 	}

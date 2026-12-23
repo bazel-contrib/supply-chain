@@ -129,6 +129,36 @@ license_json_test(
     license = ":texts_license",
 )
 
+license(
+    name = "copyright_notices_license",
+    copyright_notices = {
+        "MIT": ["Copyright © 2026 The authors"],
+        "apache-2.0": [
+            "Copyright © 2019 A. Cöntributor",
+            "Copyright © 2020 B. Cöntributor",
+        ],
+    },
+    expression = "MIT OR Apache-2.0 WITH LLVM-exception",
+)
+
+license_json_test(
+    name = "license_json_copyright_notices_test",
+    expected = "testdata/copyright_notices.license.json",
+    license = ":copyright_notices_license",
+)
+
+license(
+    name = "copyright_notices_single_license",
+    copyright_notices = ["Copyright © 2026 The authors"],
+    kind = "@package_metadata//licenses/spdx:MIT",
+)
+
+license_json_test(
+    name = "license_json_copyright_notices_single_test",
+    expected = "testdata/copyright_notices_single.license.json",
+    license = ":copyright_notices_single_license",
+)
+
 license_expression_parsing_tests(
     name = "license_expression_parsing_tests",
     kinds = [
