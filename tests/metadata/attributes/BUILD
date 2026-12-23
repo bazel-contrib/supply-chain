@@ -224,8 +224,6 @@ diff_test(
     [
         vcs(
             name = "vcs.{}".format(name),
-            revision = revision,
-            type = vcs_type,
             url = url,
         ),
         diff_test(
@@ -234,8 +232,8 @@ diff_test(
             file2 = "testdata/vcs/{}.json".format(name),
         ),
     ]
-    for name, vcs_type, url, revision in [
-        ("valid-1", "git", "https://github.com/acmecorp/coyote", "9c21e8229f8052c43d71313a07bb208b5db706f4"),
-        ("valid-2", "hg", "https://hg.example.com/internal/tool", None),
+    for name, url in [
+        ("valid-1", "git+https://github.com/acmecorp/coyote@9c21e8229f8052c43d71313a07bb208b5db706f4"),
+        ("valid-2", "https://hg.example.com/internal/tool"),
     ]
 ]

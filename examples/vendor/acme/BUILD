@@ -57,15 +57,14 @@ originator(
 #         patches = [":fix_coyote.patch"],
 #     )
 #
-# is described by a `vcs` with the `remote` and the `commit` (the `patch`
-# targets below describe the `patches`). Reports list it as a `vcs` external
-# reference, `git+<url>@<revision>`. The `vcs` needs no purl qualifier, so a
-# component built from sources of your own organization can declare one too.
+# is described by a `vcs` whose `url` is `git+<remote>@<commit>` (the `patch`
+# targets below describe the `patches`). Reports list it unchanged as a `vcs`
+# external reference. The `vcs` needs no purl qualifier, so a component built
+# from sources of your own organization can declare one too.
 # Illustrative commit: this example does not fetch the repository.
 vcs(
     name = "vcs",
-    revision = "9c21e8229f8052c43d71313a07bb208b5db706f4",
-    url = "https://github.com/acmecorp/coyote.git",
+    url = "git+https://github.com/acmecorp/coyote.git@9c21e8229f8052c43d71313a07bb208b5db706f4",
 )
 
 # The default license for an entire package is typically named "license".

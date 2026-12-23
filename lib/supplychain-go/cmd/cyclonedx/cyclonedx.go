@@ -272,7 +272,7 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 		if vcsAttribute != nil {
 			references := append(valueOrEmpty(component.ExternalReferences), cdx.ExternalReference{
 				Type: cdx.ERTypeVCS,
-				URL:  vcsAttribute.Locator(),
+				URL:  vcsAttribute.URL,
 			})
 			component.ExternalReferences = &references
 		}

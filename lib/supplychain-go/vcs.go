@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"strings"
 )
 
 // VCSAttributeKind is the kind of the vcs attribute.
@@ -12,29 +11,8 @@ const VCSAttributeKind = "build.bazel.attribute.vcs"
 
 // PackageVCS is the version control repository a package comes from.
 type PackageVCS struct {
-	// Type is the version control system: git, hg, svn or bzr.
-	Type string `json:"type"`
-	// URL is the location of the repository.
+	// URL is the location of the repository, reported unchanged.
 	URL string `json:"url"`
-	// Revision is the commit the package was taken at. It may be empty.
-	Revision string `json:"revision,omitempty"`
-}
-
-var vcsTypes = []string{"git", "hg", "svn", "bzr"}
-
-// Locator returns the location of the package in its repository, in the
-// syntax pip uses for VCS URLs: <type>+<url>@<revision>. The type is not added
-// when the URL already starts with it, and the revision is left out when
-// there is none.
-func (v PackageVCS) Locator() string {
-	locator := v.URL
-	if !strings.HasPrefix(locator, v.Type+"+") {
-		locator = v.Type + "+" + locator
-	}
-	if v.Revision != "" {
-		locator += "@" + v.Revision
-	}
-	return locator
 }
 
 // VCSAttributeDescriptor describes the vcs attribute of a package.
@@ -50,18 +28,8 @@ func parsePackageVCS(r io.Reader) (*PackageVCS, error) {
 	if err := decoder.Decode(&vcs); err != nil {
 		return nil, err
 	}
-	valid := false
-	for _, t := range vcsTypes {
-		valid = valid || vcs.Type == t
-	}
-	if !valid {
-		return nil, fmt.Errorf("invalid vcs type %q: want one of %s", vcs.Type, strings.Join(vcsTypes, ", "))
-	}
 	if vcs.URL == "" {
 		return nil, fmt.Errorf("vcs url must not be empty")
-	}
-	if strings.ContainsAny(vcs.Revision, " \t\r\n") {
-		return nil, fmt.Errorf("vcs revision %q must not contain whitespace", vcs.Revision)
 	}
 	return &vcs, nil
 }

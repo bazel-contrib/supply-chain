@@ -555,10 +555,3 @@ vcs_failure_test(
     message = "url must not embed credentials",
     url = "https://user:secret@example.com/repo.git",
 )
-
-vcs_failure_test(
-    name = "vcs_revision_with_space_test",
-    message = "revision must not contain spaces",
-    revision = "main branch",
-    url = "https://example.com/repo.git",
-)

@@ -735,15 +735,14 @@ sbom_golden_test(
 #         patch_args = ["-p1"],
 #     )
 #
-# `remote` and `commit` become the `url` and the `revision` of a `vcs`, and each
-# of the `patches` a `patch`. The `vcs` is reported as a `vcs` external
-# reference, CycloneDX `externalReferences` and SPDX `externalRef`, whose
-# location is `git+<url>@<revision>`. `tool` is a component built from the
-# sources of the organization: it has no upstream to report, and no revision.
+# `remote` and `commit` become the `url` of a `vcs` as `git+<remote>@<commit>`,
+# and each of the `patches` a `patch`. The `url` is reported unchanged as a
+# `vcs` external reference, CycloneDX `externalReferences` and SPDX
+# `externalRef`. `tool` is a component built from the sources of the
+# organization: it has no commit to point to.
 vcs(
     name = "coyote_vcs",
-    revision = "9c21e8229f8052c43d71313a07bb208b5db706f4",
-    url = "https://github.com/acmecorp/coyote.git",
+    url = "git+https://github.com/acmecorp/coyote.git@9c21e8229f8052c43d71313a07bb208b5db706f4",
 )
 
 patch(
@@ -765,7 +764,7 @@ package_metadata(
 
 vcs(
     name = "tool_vcs",
-    url = "https://git.example.com/platform/tool",
+    url = "git+https://git.example.com/platform/tool",
 )
 
 package_metadata(

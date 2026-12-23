@@ -37,7 +37,7 @@ func vcsReferences(component cdx.Component) []string {
 
 func TestGenerateBOM_MapsVCS(t *testing.T) {
 	component, err := generateVCSComponent(t,
-		`{"revision":"9c21e8229f8052c43d71313a07bb208b5db706f4","type":"git","url":"https://github.com/acmecorp/coyote"}`)
+		`{"url":"git+https://github.com/acmecorp/coyote@9c21e8229f8052c43d71313a07bb208b5db706f4"}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,20 +48,20 @@ func TestGenerateBOM_MapsVCS(t *testing.T) {
 	}
 }
 
-func TestGenerateBOM_MapsVCSWithoutRevision(t *testing.T) {
-	component, err := generateVCSComponent(t, `{"type":"git","url":"https://git.example.com/internal/tool"}`)
+func TestGenerateBOM_ReportsVCSURLUnchanged(t *testing.T) {
+	component, err := generateVCSComponent(t, `{"url":"https://git.example.com/internal/tool"}`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	urls := vcsReferences(component)
-	if len(urls) != 1 || urls[0] != "git+https://git.example.com/internal/tool" {
+	if len(urls) != 1 || urls[0] != "https://git.example.com/internal/tool" {
 		t.Fatalf("vcs references = %v", urls)
 	}
 }
 
 func TestGenerateBOM_VCSKeepsDistributionReference(t *testing.T) {
 	dir := t.TempDir()
-	vcs := writeFile(t, dir, "vcs.json", `{"revision":"abc123","type":"git","url":"https://github.com/acmecorp/coyote"}`)
+	vcs := writeFile(t, dir, "vcs.json", `{"url":"git+https://github.com/acmecorp/coyote@abc123"}`)
 	meta := writeFile(t, dir, "dep.json",
 		`{"label":"//lib:dep","purl":"pkg:generic/dep@1.0?download_url=https://example.com/dep.tar.gz","attributes":{"build.bazel.attribute.vcs":"`+vcs+`"}}`)
 	bom, err := GenerateBOM(
@@ -98,7 +98,7 @@ func TestGenerateBOM_WithoutVCSHasNoVCSReference(t *testing.T) {
 }
 
 func TestGenerateBOM_InvalidVCSFails(t *testing.T) {
-	if _, err := generateVCSComponent(t, `{"type":"cvs","url":"https://example.com/repo"}`); err == nil {
-		t.Fatal("GenerateBOM() succeeded for an unknown vcs type")
+	if _, err := generateVCSComponent(t, `{"url":""}`); err == nil {
+		t.Fatal("GenerateBOM() succeeded for an empty vcs url")
 	}
 }

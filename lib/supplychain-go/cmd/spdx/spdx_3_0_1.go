@@ -138,7 +138,7 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 		if vcsAttribute != nil {
 			pkg.ExternalRefs = append(pkg.ExternalRefs, &spdx.ExternalRef{
 				Type:     spdx.ExternalRefType_Vcs,
-				Locators: []string{vcsAttribute.Locator()},
+				Locators: []string{vcsAttribute.URL},
 			})
 		}
 		packages = append(packages, pkg)

@@ -75,7 +75,7 @@ If you are a module author and want to annotate your module, you will need :
       - [supplier](./attributes/supplier.md#supplier) — the entity that distributes the package.
       - [originator](./attributes/originator.md#originator) — the entity that originally created the package.
       - [ancestor](./attributes/ancestor.md#ancestor) — a package this package is derived from.
-      - [vcs](./attributes/vcs.md#vcs) — the version control repository, and the commit, the package comes from.
+      - [vcs](./attributes/vcs.md#vcs) — the version control repository the package comes from.
 
     Custom attributes are declared by writing a rule that provides [PackageAttributeInfo](./providers/package_attribute_info.md#PackageAttributeInfo). [`copyright_notice`](../../metadata/attributes/copyright_notice.bzl) is a minimal example to copy from.
 
