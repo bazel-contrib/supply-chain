@@ -65,3 +65,45 @@ func TestLicenseCopyrightNotices(t *testing.T) {
 		t.Fatal("an empty copyright notice must fail")
 	}
 }
+
+func TestLicenseAttributeRejectsSameLicenseWithDifferentAttributes(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, content string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	a := write("a.txt", "Copyright A\nMIT")
+	b := write("b.txt", "Copyright B\nMIT")
+	aCopy := write("a-copy.txt", "Copyright A\nMIT")
+
+	and := func(left, right string) string {
+		return `{"expression":{"operator":"AND","operands":[{"kind":` + left + `},{"kind":` + right + `}]}}`
+	}
+	tests := []struct {
+		name        string
+		json        string
+		wantFailure string
+	}{
+		{"same", and(`{"identifier":"MIT","name":"MIT","copyright":["A"],"text":"`+a+`"}`, `{"identifier":"MIT","name":"MIT","copyright":["A"],"text":"`+a+`"}`), ""},
+		{"same content in other files", and(`{"identifier":"MIT","name":"MIT","text":"`+a+`"}`, `{"identifier":"MIT","name":"MIT","text":"`+aCopy+`"}`), ""},
+		{"other notices", and(`{"identifier":"MIT","name":"MIT","copyright":["A"]}`, `{"identifier":"MIT","name":"MIT","copyright":["B"]}`), "copyright notices"},
+		{"notices on one use", and(`{"identifier":"MIT","name":"MIT"}`, `{"identifier":"MIT","name":"MIT","copyright":["B"]}`), "copyright notices"},
+		{"other files", and(`{"identifier":"MIT","name":"MIT","text":"`+a+`"}`, `{"identifier":"MIT","name":"MIT","text":"`+b+`"}`), "license files"},
+		{"file on one use", and(`{"identifier":"MIT","name":"MIT"}`, `{"identifier":"MIT","name":"MIT","text":"`+a+`"}`), "license files"},
+		{"custom spelled with and without the prefix", and(`{"identifier":"acme","name":"ACME","custom":true,"copyright":["A"]}`, `{"identifier":"LicenseRef-acme","name":"ACME","copyright":["B"]}`), "copyright notices"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := LicenseAttributeDescriptor.Parser(strings.NewReader(tt.json))
+			switch {
+			case tt.wantFailure == "" && err != nil:
+				t.Fatalf("unexpected error: %v", err)
+			case tt.wantFailure != "" && (err == nil || !strings.Contains(err.Error(), tt.wantFailure)):
+				t.Fatalf("error = %v, want one about %s", err, tt.wantFailure)
+			}
+		})
+	}
+}

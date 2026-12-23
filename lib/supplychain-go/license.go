@@ -1,10 +1,12 @@
 package supplychain
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -40,6 +42,9 @@ var LicenseAttributeDescriptor = PackageAttributeDescriptor[LicenseAttribute]{
 			if err := kind.validate(); err != nil {
 				return nil, err
 			}
+		}
+		if err := a.Expression.checkConsistent(); err != nil {
+			return nil, err
 		}
 		return &a, nil
 	},
@@ -161,6 +166,76 @@ func (e LicenseExpression) validate() error {
 		}
 	}
 	return nil
+}
+
+// checkConsistent fails if the expression uses one license, or one exception,
+// more than once with different attributes: another name, other copyright
+// notices, or a license file of another content. What is reported for an
+// identifier would depend on which occurrence is read first.
+func (e LicenseExpression) checkConsistent() error {
+	type key struct {
+		id        string
+		exception bool
+	}
+	seen := map[key]LicenseKind{}
+	var err error
+	check := func(kind LicenseKind, exception bool) {
+		if err != nil {
+			return
+		}
+		k := key{kind.RefID(exception), exception}
+		first, ok := seen[k]
+		if !ok {
+			seen[k] = kind
+			return
+		}
+		if why := differences(first, kind); why != "" {
+			err = fmt.Errorf("invalid license expression: %q is used more than once with different %s", k.id, why)
+		}
+	}
+	var walk func(LicenseExpression)
+	walk = func(n LicenseExpression) {
+		if n.Kind != nil {
+			check(*n.Kind, false)
+		}
+		for _, o := range n.Operands {
+			walk(o)
+		}
+		if n.Exception != nil {
+			check(*n.Exception, true)
+		}
+	}
+	walk(e)
+	return err
+}
+
+// differences names what differs between two uses of the same identifier, or
+// returns the empty string if they are the same.
+func differences(a, b LicenseKind) string {
+	switch {
+	case a.Name != b.Name:
+		return "names"
+	case !slices.Equal(a.Copyright, b.Copyright):
+		return "copyright notices"
+	case !sameFile(a.Text, b.Text):
+		return "license files"
+	}
+	return ""
+}
+
+// sameFile returns whether two license file paths hold the same content. Two
+// paths are the same file when they are equal; otherwise their content is
+// compared, and a file that cannot be read is a different one.
+func sameFile(a, b string) bool {
+	if a == b {
+		return true
+	}
+	if a == "" || b == "" {
+		return false
+	}
+	contentA, errA := os.ReadFile(a)
+	contentB, errB := os.ReadFile(b)
+	return errA == nil && errB == nil && bytes.Equal(contentA, contentB)
 }
 
 // LicenseAttribute is the license attribute of a package. Its Expression is
