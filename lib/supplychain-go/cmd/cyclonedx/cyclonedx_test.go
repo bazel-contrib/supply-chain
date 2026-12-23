@@ -425,3 +425,35 @@ func TestGenerateBOM_AggregatesPackageAndLicenseCopyrightNotices(t *testing.T) {
 		t.Fatalf("license = %#v, want Properties %#v", license, wantLicense)
 	}
 }
+
+func TestGenerateBOM_SkipsAnnotationsOfDiscardedDuplicateComponent(t *testing.T) {
+	dir := t.TempDir()
+	noticed := writeAgentMetadata(t, dir, map[string]string{
+		"build.bazel.attribute.license": `{"label":"//:l","expression":{"operator":"OR","operands":[{"kind":{"identifier":"MIT","name":"MIT License","copyright":["Copyright © 2026 The authors"]}},{"kind":{"identifier":"Apache-2.0","name":"Apache License 2.0"}}]}}`,
+	})
+	other := t.TempDir()
+	duplicate := writeAgentMetadata(t, other, map[string]string{
+		"build.bazel.attribute.license": `{"label":"//:l","expression":{"operator":"OR","operands":[{"kind":{"identifier":"MIT","name":"MIT License","copyright":["Copyright © 1999 Someone else"]}},{"kind":{"identifier":"Apache-2.0","name":"Apache License 2.0"}}]}}`,
+	})
+	bom, err := GenerateBOM(
+		sbom.GraphConfig{},
+		sbom.Classifications{Dependencies: sbom.DependencyNodes{
+			Direct: []sbom.NodeConfig{
+				{Label: "//lib:dep", MetadataFile: noticed},
+				{Label: "//lib:dup", MetadataFile: duplicate},
+			},
+		}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(*bom.Components) != 1 {
+		t.Fatalf("components = %d, want the duplicate dropped", len(*bom.Components))
+	}
+	if bom.Annotations == nil || len(*bom.Annotations) != 1 {
+		t.Fatalf("annotations = %#v, want only the one of the retained component", bom.Annotations)
+	}
+	if text := (*bom.Annotations)[0].Text; text != "Copyright © 2026 The authors" {
+		t.Fatalf("annotation text = %q, want the notice of the retained component", text)
+	}
+}

@@ -154,14 +154,14 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 	var rootComponent *cdx.Component
 
 	// Helper function to create component from node
-	createComponent := func(node *sbom.NodeConfig) (cdx.Component, error) {
+	createComponent := func(node *sbom.NodeConfig) (cdx.Component, []cdx.Annotation, error) {
 		if node.MetadataFile == "" {
-			return cdx.Component{}, fmt.Errorf("node %s has no metadata file", node.Label)
+			return cdx.Component{}, nil, fmt.Errorf("node %s has no metadata file", node.Label)
 		}
 
 		pkgMetadata, err := supplychain.ReadPackageMetadataFromFile(node.MetadataFile)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading metadata file %s: %w", node.MetadataFile, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading metadata file %s: %w", node.MetadataFile, err)
 		}
 
 		purl := pkgMetadata.GetPURL()
@@ -202,29 +202,29 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 
 		licenseAttribute, err := supplychain.GetLicenseAttribute(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading license of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading license of %s: %w", node.Label, err)
 		}
 		component.Licenses, err = licensesOf(licenseAttribute)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading the license texts of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading the license texts of %s: %w", node.Label, err)
 		}
-		annotations = append(annotations, annotateLicenseCopyrights(bomRef, licenseAttribute, component.Licenses)...)
+		componentAnnotations := annotateLicenseCopyrights(bomRef, licenseAttribute, component.Licenses)
 
 		integrity, err := supplychain.GetIntegrityAttribute(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading integrity of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading integrity of %s: %w", node.Label, err)
 		}
 		if integrity != nil {
 			hashes, err := hashesOf(*integrity)
 			if err != nil {
-				return cdx.Component{}, fmt.Errorf("error reading integrity of %s: %w", node.Label, err)
+				return cdx.Component{}, nil, fmt.Errorf("error reading integrity of %s: %w", node.Label, err)
 			}
 			component.Hashes = hashes
 		}
 
 		cpeAttribute, err := supplychain.GetCPEAttribute(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading CPE of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading CPE of %s: %w", node.Label, err)
 		}
 		if cpeAttribute != nil && len(*cpeAttribute) > 0 {
 			// A CycloneDX component has room for a single CPE. It is the first
@@ -238,22 +238,22 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 
 		patches, err := supplychain.GetPatchAttributes(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading patches of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading patches of %s: %w", node.Label, err)
 		}
 		pedigree, err := pedigreeOf(patches, !config.omitPatchFiles)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reporting patches of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reporting patches of %s: %w", node.Label, err)
 		}
 		component.Pedigree = pedigree
 
 		ancestors, err := supplychain.GetAncestorAttributes(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading ancestors of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading ancestors of %s: %w", node.Label, err)
 		}
 		if len(ancestors) > 0 {
 			ancestorComponents, err := ancestorComponentsOf(ancestors)
 			if err != nil {
-				return cdx.Component{}, fmt.Errorf("error reporting ancestors of %s: %w", node.Label, err)
+				return cdx.Component{}, nil, fmt.Errorf("error reporting ancestors of %s: %w", node.Label, err)
 			}
 			if component.Pedigree == nil {
 				component.Pedigree = &cdx.Pedigree{}
@@ -262,7 +262,7 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 		}
 		copyrightAttribute, err := supplychain.GetCopyrightNoticeAttribute(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading copyright notice of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading copyright notice of %s: %w", node.Label, err)
 		}
 		component.Copyright = supplychain.AggregateCopyrightText(copyrightAttribute, licenseAttribute)
 		if copyrightAttribute != nil {
@@ -275,27 +275,28 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 		}
 		supplierAttribute, err := supplychain.GetSupplierAttribute(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading supplier of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading supplier of %s: %w", node.Label, err)
 		}
 		component.Supplier = supplierEntityOf(supplierAttribute)
 
 		originatorAttribute, err := supplychain.GetOriginatorAttribute(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading originator of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading originator of %s: %w", node.Label, err)
 		}
 		component.Publisher = publisherOf(originatorAttribute)
 
 		labelToBOMRef[node.Label] = bomRef
-		return component, nil
+		return component, componentAnnotations, nil
 	}
 
 	// Handle root component
 	if classifications.RootComponent != nil {
-		comp, err := createComponent(classifications.RootComponent)
+		comp, compAnnotations, err := createComponent(classifications.RootComponent)
 		if err != nil {
 			return nil, err
 		}
 		rootComponent = &comp
+		annotations = append(annotations, compAnnotations...)
 	}
 
 	// Add direct and transitive dependencies, skipping any component whose
@@ -304,7 +305,7 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 	// too).
 	seenBOMRef := make(map[string]bool)
 	addComponent := func(node *sbom.NodeConfig) error {
-		comp, err := createComponent(node)
+		comp, compAnnotations, err := createComponent(node)
 		if err != nil {
 			return err
 		}
@@ -313,6 +314,7 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 		}
 		seenBOMRef[comp.BOMRef] = true
 		components = append(components, comp)
+		annotations = append(annotations, compAnnotations...)
 		return nil
 	}
 
