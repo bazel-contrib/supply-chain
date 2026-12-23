@@ -185,9 +185,23 @@ func TestGenerateDocument301_MapsCopyrightNotice(t *testing.T) {
 	metadata := writeAgentMetadata301(t, dir, map[string]string{
 		"build.bazel.attribute.copyright_notice": `["Copyright © 2026 The authors","Copyright © 1999 A. Cöntributor"]`,
 	})
-	pkg := agentPackage301(t, generateAgentDocument301(t, metadata))
+	doc := generateAgentDocument301(t, metadata)
+	pkg := agentPackage301(t, doc)
 	if want := "Copyright © 2026 The authors\nCopyright © 1999 A. Cöntributor"; pkg.CopyrightText != want {
 		t.Fatalf("CopyrightText = %q, want %q", pkg.CopyrightText, want)
+	}
+	var got []string
+	for _, element := range doc.RootElements[0].(*spdx.SBOM).Elements {
+		if a, ok := element.(*spdx.Annotation); ok {
+			got = append(got, a.Statement)
+		}
+	}
+	want := []string{
+		"Copyright notice: Copyright © 2026 The authors",
+		"Copyright notice: Copyright © 1999 A. Cöntributor",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("annotations = %q, want %q", got, want)
 	}
 }
 

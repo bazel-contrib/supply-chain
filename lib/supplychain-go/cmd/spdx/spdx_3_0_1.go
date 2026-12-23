@@ -27,6 +27,7 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 	supplierOf := make(map[*spdx.Package]*supplychain.PackageAgent)
 	originatorOf := make(map[*spdx.Package]*supplychain.PackageAgent)
 	ancestorsOf := make(map[*spdx.Package][]*supplychain.AncestorAttribute)
+	copyrightOf := make(map[*spdx.Package]*supplychain.CopyrightNoticeAttribute)
 
 	// Identify the document as a whole (name/namespace, below) by its
 	// subject: preferably the root component; failing that (e.g.
@@ -136,6 +137,9 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 			return fmt.Errorf("error reading copyright notice of %s: %w", node.Label, err)
 		}
 		pkg.CopyrightText = copyrightAttribute.Text()
+		if copyrightAttribute != nil {
+			copyrightOf[pkg] = copyrightAttribute
+		}
 		packages = append(packages, pkg)
 		labelToPackage[node.Label] = pkg
 		return nil
@@ -268,23 +272,30 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 	for _, agent := range agents.elements {
 		sbomElement.Elements = append(sbomElement.Elements, agent)
 	}
-	// SPDX has no copyright on a license: the notices of a license are
-	// annotations of the package.
+	// `copyrightText` is a single string, so each notice of the package is
+	// also an annotation of it. SPDX has no copyright on a license: the
+	// notices of a license are annotations of the package too.
 	annotations := 0
+	annotate := func(pkg *spdx.Package, statement string) {
+		sbomElement.Elements = append(sbomElement.Elements, &spdx.Annotation{
+			ID:           fmt.Sprintf("annotation-%d", annotations),
+			CreationInfo: doc.CreationInfo,
+			Subject:      pkg,
+			Type:         spdx.AnnotationType_Other,
+			Statement:    statement,
+		})
+		annotations++
+	}
 	for _, pkg := range packages {
-		attribute, ok := licenseOf[pkg]
-		if !ok {
-			continue
+		if notices, ok := copyrightOf[pkg]; ok {
+			for _, notice := range *notices {
+				annotate(pkg, "Copyright notice: "+notice)
+			}
 		}
-		for _, c := range attribute.CopyrightNotices() {
-			sbomElement.Elements = append(sbomElement.Elements, &spdx.Annotation{
-				ID:           fmt.Sprintf("annotation-%d", annotations),
-				CreationInfo: doc.CreationInfo,
-				Subject:      pkg,
-				Type:         spdx.AnnotationType_Other,
-				Statement:    fmt.Sprintf("Copyright notice of license %s: %s", c.License, c.Notice),
-			})
-			annotations++
+		if attribute, ok := licenseOf[pkg]; ok {
+			for _, c := range attribute.CopyrightNotices() {
+				annotate(pkg, fmt.Sprintf("Copyright notice of license %s: %s", c.License, c.Notice))
+			}
 		}
 	}
 	for _, relationship := range relationships {

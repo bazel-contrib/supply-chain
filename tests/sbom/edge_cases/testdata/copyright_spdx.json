@@ -26,7 +26,7 @@
       "annotationType": "other",
       "creationInfo": "_:CreationInfo-1",
       "spdxId": "SPDXRef:annotation-0",
-      "statement": "Copyright notice of license MIT: Copyright © 2026 The authors of this stuff.",
+      "statement": "Copyright notice: Copyright © 2026 The authors of this stuff.",
       "subject": "SPDXRef:dep-1",
       "type": "Annotation"
     },
@@ -34,6 +34,22 @@
       "annotationType": "other",
       "creationInfo": "_:CreationInfo-1",
       "spdxId": "SPDXRef:annotation-1",
+      "statement": "Copyright notice: Copyright © 1999 A. Cöntributor",
+      "subject": "SPDXRef:dep-1",
+      "type": "Annotation"
+    },
+    {
+      "annotationType": "other",
+      "creationInfo": "_:CreationInfo-1",
+      "spdxId": "SPDXRef:annotation-2",
+      "statement": "Copyright notice of license MIT: Copyright © 2026 The authors of this stuff.",
+      "subject": "SPDXRef:dep-1",
+      "type": "Annotation"
+    },
+    {
+      "annotationType": "other",
+      "creationInfo": "_:CreationInfo-1",
+      "spdxId": "SPDXRef:annotation-3",
       "statement": "Copyright notice of license Apache-2.0: Copyright © 1999 A. Cöntributor",
       "subject": "SPDXRef:dep-1",
       "type": "Annotation"
@@ -83,6 +99,8 @@
         "SPDXRef:Tool-1",
         "SPDXRef:annotation-0",
         "SPDXRef:annotation-1",
+        "SPDXRef:annotation-2",
+        "SPDXRef:annotation-3",
         "SPDXRef:dep-0",
         "SPDXRef:dep-1",
         "SPDXRef:rel-0",
