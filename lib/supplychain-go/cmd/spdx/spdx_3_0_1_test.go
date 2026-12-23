@@ -193,12 +193,12 @@ func TestGenerateDocument301_MapsCopyrightNotice(t *testing.T) {
 	var got []string
 	for _, element := range doc.RootElements[0].(*spdx.SBOM).Elements {
 		if a, ok := element.(*spdx.Annotation); ok {
-			got = append(got, a.Statement)
+			got = append(got, a.ID+" "+a.Statement)
 		}
 	}
 	want := []string{
-		"Copyright notice: Copyright © 2026 The authors",
-		"Copyright notice: Copyright © 1999 A. Cöntributor",
+		"copyright-dep-0-1 Copyright notice: Copyright © 2026 The authors",
+		"copyright-dep-0-2 Copyright notice: Copyright © 1999 A. Cöntributor",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("annotations = %q, want %q", got, want)
@@ -228,13 +228,13 @@ func TestGenerateDocument301_AnnotatesLicenseCopyrightNotices(t *testing.T) {
 			if a.Subject != spdx.AnyElement(pkg) || a.Type != spdx.AnnotationType_Other {
 				t.Fatalf("annotation = %#v, want an annotation of the package", a)
 			}
-			got = append(got, a.Statement)
+			got = append(got, a.ID+" "+a.Statement)
 		}
 	}
 	want := []string{
-		"Copyright notice of license MIT: Copyright © 2026 The authors",
-		"Copyright notice of license Apache-2.0: Copyright © 2019 A. Cöntributor",
-		"Copyright notice of license Apache-2.0: Copyright © 2020 B. Cöntributor",
+		"copyright-dep-0-MIT-1 Copyright notice of license MIT: Copyright © 2026 The authors",
+		"copyright-dep-0-Apache-2.0-1 Copyright notice of license Apache-2.0: Copyright © 2019 A. Cöntributor",
+		"copyright-dep-0-Apache-2.0-2 Copyright notice of license Apache-2.0: Copyright © 2020 B. Cöntributor",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("annotations = %q, want %q", got, want)

@@ -25,7 +25,7 @@
     {
       "annotationType": "other",
       "creationInfo": "_:CreationInfo-1",
-      "spdxId": "SPDXRef:annotation-0",
+      "spdxId": "SPDXRef:copyright-dep-1-1",
       "statement": "Copyright notice: Copyright © 2026 The authors of this stuff.",
       "subject": "SPDXRef:dep-1",
       "type": "Annotation"
@@ -33,7 +33,7 @@
     {
       "annotationType": "other",
       "creationInfo": "_:CreationInfo-1",
-      "spdxId": "SPDXRef:annotation-1",
+      "spdxId": "SPDXRef:copyright-dep-1-2",
       "statement": "Copyright notice: Copyright © 1999 A. Cöntributor",
       "subject": "SPDXRef:dep-1",
       "type": "Annotation"
@@ -41,16 +41,16 @@
     {
       "annotationType": "other",
       "creationInfo": "_:CreationInfo-1",
-      "spdxId": "SPDXRef:annotation-2",
-      "statement": "Copyright notice of license MIT: Copyright © 2026 The authors of this stuff.",
+      "spdxId": "SPDXRef:copyright-dep-1-Apache-2.0-1",
+      "statement": "Copyright notice of license Apache-2.0: Copyright © 2010 C. Cöntributor",
       "subject": "SPDXRef:dep-1",
       "type": "Annotation"
     },
     {
       "annotationType": "other",
       "creationInfo": "_:CreationInfo-1",
-      "spdxId": "SPDXRef:annotation-3",
-      "statement": "Copyright notice of license Apache-2.0: Copyright © 2010 C. Cöntributor",
+      "spdxId": "SPDXRef:copyright-dep-1-MIT-1",
+      "statement": "Copyright notice of license MIT: Copyright © 2026 The authors of this stuff.",
       "subject": "SPDXRef:dep-1",
       "type": "Annotation"
     },
@@ -97,10 +97,10 @@
         "SPDXRef:DisjunctiveLicenseSet-1",
         "SPDXRef:SoftwareAgent-1",
         "SPDXRef:Tool-1",
-        "SPDXRef:annotation-0",
-        "SPDXRef:annotation-1",
-        "SPDXRef:annotation-2",
-        "SPDXRef:annotation-3",
+        "SPDXRef:copyright-dep-1-1",
+        "SPDXRef:copyright-dep-1-2",
+        "SPDXRef:copyright-dep-1-Apache-2.0-1",
+        "SPDXRef:copyright-dep-1-MIT-1",
         "SPDXRef:dep-0",
         "SPDXRef:dep-1",
         "SPDXRef:rel-0",

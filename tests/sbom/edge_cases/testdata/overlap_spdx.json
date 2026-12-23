@@ -16,7 +16,7 @@
     {
       "annotationType": "other",
       "creationInfo": "_:CreationInfo-1",
-      "spdxId": "SPDXRef:annotation-0",
+      "spdxId": "SPDXRef:copyright-dep-1-1",
       "statement": "Copyright notice: Copyright © 2026 The authors of this stuff.",
       "subject": "SPDXRef:dep-1",
       "type": "Annotation"
@@ -24,7 +24,7 @@
     {
       "annotationType": "other",
       "creationInfo": "_:CreationInfo-1",
-      "spdxId": "SPDXRef:annotation-1",
+      "spdxId": "SPDXRef:copyright-dep-1-2",
       "statement": "Copyright notice: Copyright © 1999 A. Cöntributor",
       "subject": "SPDXRef:dep-1",
       "type": "Annotation"
@@ -32,7 +32,7 @@
     {
       "annotationType": "other",
       "creationInfo": "_:CreationInfo-1",
-      "spdxId": "SPDXRef:annotation-2",
+      "spdxId": "SPDXRef:copyright-dep-1-MIT-1",
       "statement": "Copyright notice of license MIT: Copyright © 1999 A. Cöntributor",
       "subject": "SPDXRef:dep-1",
       "type": "Annotation"
@@ -79,9 +79,9 @@
       "element": [
         "SPDXRef:SoftwareAgent-1",
         "SPDXRef:Tool-1",
-        "SPDXRef:annotation-0",
-        "SPDXRef:annotation-1",
-        "SPDXRef:annotation-2",
+        "SPDXRef:copyright-dep-1-1",
+        "SPDXRef:copyright-dep-1-2",
+        "SPDXRef:copyright-dep-1-MIT-1",
         "SPDXRef:dep-0",
         "SPDXRef:dep-1",
         "SPDXRef:rel-0",
