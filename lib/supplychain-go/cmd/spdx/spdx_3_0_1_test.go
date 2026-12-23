@@ -219,8 +219,8 @@ func TestGenerateDocument301_AnnotatesLicenseCopyrightNotices(t *testing.T) {
 	})
 	doc := generateAgentDocument301(t, metadata)
 	pkg := agentPackage301(t, doc)
-	if pkg.CopyrightText != "" {
-		t.Fatalf("CopyrightText = %q, want empty: license notices are not those of the package", pkg.CopyrightText)
+	if want := "Copyright © 2026 The authors\nCopyright © 2019 A. Cöntributor\nCopyright © 2020 B. Cöntributor"; pkg.CopyrightText != want {
+		t.Fatalf("CopyrightText = %q, want the aggregate of the license notices %q", pkg.CopyrightText, want)
 	}
 	var got []string
 	for _, element := range doc.RootElements[0].(*spdx.SBOM).Elements {

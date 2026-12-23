@@ -333,11 +333,11 @@ func TestGenerateBOM_MapsLicenseCopyrightNotices(t *testing.T) {
 		t.Fatal(err)
 	}
 	component := (*bom.Components)[0]
-	if component.Copyright != "" {
-		t.Fatalf("Copyright = %q, want empty: license notices are not those of the package", component.Copyright)
+	if want := "Copyright © 2026 The authors\nCopyright © 2019 A. Cöntributor\nCopyright © 2020 B. Cöntributor"; component.Copyright != want {
+		t.Fatalf("Copyright = %q, want the aggregate of the license notices %q", component.Copyright, want)
 	}
 	if component.Properties != nil {
-		t.Fatalf("Properties = %#v, want none: the notices of a license are not properties of the component", *component.Properties)
+		t.Fatalf("Properties = %#v, want none: the notices of a license are properties of the license", *component.Properties)
 	}
 	want := []cdx.Property{
 		{Name: "bazel:copyright:MIT", Value: "Copyright © 2026 The authors"},
@@ -371,5 +371,42 @@ func TestGenerateBOM_MapsSingleLicenseCopyrightNotices(t *testing.T) {
 	want := []cdx.Property{{Name: "bazel:copyright", Value: "Copyright © 2026 The authors"}}
 	if license == nil || license.Properties == nil || !reflect.DeepEqual(*license.Properties, want) {
 		t.Fatalf("license = %#v, want Properties %#v", license, want)
+	}
+}
+
+func TestGenerateBOM_AggregatesPackageAndLicenseCopyrightNotices(t *testing.T) {
+	metadata := writeAgentMetadata(t, t.TempDir(), map[string]string{
+		"build.bazel.attribute.copyright_notice": `["Copyright © 2026 The authors","Copyright © 2019 A. Cöntributor"]`,
+		"build.bazel.attribute.license":          `{"label":"//:l","expression":{"kind":{"identifier":"MIT","name":"MIT License","copyright":["Copyright © 2019 A. Cöntributor","Copyright © 1999 Old Authors"]}}}`,
+	})
+	bom, err := GenerateBOM(
+		sbom.GraphConfig{},
+		sbom.Classifications{Dependencies: sbom.DependencyNodes{
+			Direct: []sbom.NodeConfig{{Label: "//lib:dep", MetadataFile: metadata}},
+		}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	component := (*bom.Components)[0]
+	if want := "Copyright © 2026 The authors\nCopyright © 2019 A. Cöntributor\nCopyright © 1999 Old Authors"; component.Copyright != want {
+		t.Fatalf("Copyright = %q, want %q", component.Copyright, want)
+	}
+	// The pieces stay separate: the package notices on the component, the
+	// license notices on the license.
+	wantComponent := []cdx.Property{
+		{Name: "bazel:copyright", Value: "Copyright © 2026 The authors"},
+		{Name: "bazel:copyright", Value: "Copyright © 2019 A. Cöntributor"},
+	}
+	if component.Properties == nil || !reflect.DeepEqual(*component.Properties, wantComponent) {
+		t.Fatalf("Properties = %#v, want %#v", component.Properties, wantComponent)
+	}
+	wantLicense := []cdx.Property{
+		{Name: "bazel:copyright", Value: "Copyright © 2019 A. Cöntributor"},
+		{Name: "bazel:copyright", Value: "Copyright © 1999 Old Authors"},
+	}
+	license := (*component.Licenses)[0].License
+	if license == nil || license.Properties == nil || !reflect.DeepEqual(*license.Properties, wantLicense) {
+		t.Fatalf("license = %#v, want Properties %#v", license, wantLicense)
 	}
 }

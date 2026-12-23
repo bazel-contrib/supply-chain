@@ -136,7 +136,7 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 		if err != nil {
 			return fmt.Errorf("error reading copyright notice of %s: %w", node.Label, err)
 		}
-		pkg.CopyrightText = copyrightAttribute.Text()
+		pkg.CopyrightText = supplychain.AggregateCopyrightText(copyrightAttribute, licenseAttribute)
 		if copyrightAttribute != nil {
 			copyrightOf[pkg] = copyrightAttribute
 		}

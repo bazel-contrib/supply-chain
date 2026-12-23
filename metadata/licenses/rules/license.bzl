@@ -292,7 +292,9 @@ def license(
         identifier of the expression (a license, not an exception) to a list of
         strings, matched like `texts`; an entry for an identifier that is not a
         license of the expression fails the build. The notices of the package
-        as a whole are declared with the `copyright_notice` attribute.
+        as a whole are declared with the `copyright_notice` attribute. SBOM
+        generators add these notices to the aggregated copyright of the
+        package, and report them one by one on the license.
       text: The [File](https://bazel.build/rules/lib/builtins/File) with the
         text of the license.
 

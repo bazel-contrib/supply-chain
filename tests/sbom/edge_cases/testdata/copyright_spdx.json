@@ -50,7 +50,7 @@
       "annotationType": "other",
       "creationInfo": "_:CreationInfo-1",
       "spdxId": "SPDXRef:annotation-3",
-      "statement": "Copyright notice of license Apache-2.0: Copyright © 1999 A. Cöntributor",
+      "statement": "Copyright notice of license Apache-2.0: Copyright © 2010 C. Cöntributor",
       "subject": "SPDXRef:dep-1",
       "type": "Annotation"
     },
@@ -65,7 +65,7 @@
     {
       "creationInfo": "_:CreationInfo-1",
       "name": "copyrighted",
-      "software_copyrightText": "Copyright © 2026 The authors of this stuff.\nCopyright © 1999 A. Cöntributor",
+      "software_copyrightText": "Copyright © 2026 The authors of this stuff.\nCopyright © 1999 A. Cöntributor\nCopyright © 2010 C. Cöntributor",
       "software_packageUrl": "pkg:generic/copyrighted@1.0.0",
       "software_packageVersion": "1.0.0",
       "spdxId": "SPDXRef:dep-1",

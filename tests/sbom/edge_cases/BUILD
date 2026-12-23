@@ -723,15 +723,17 @@ sbom_golden_test(
     report = ":ancestor_cyclonedx",
 )
 
-# The copyright notices of a package are reported as the CycloneDX `copyright`
-# and the SPDX `copyrightText`, one notice per line. The notices of a license
-# are CycloneDX component properties and SPDX annotations, as neither format
-# has a copyright on a license.
+# The CycloneDX `copyright` and the SPDX `copyrightText` aggregate the notices
+# of the package and of its licenses, one per line. Each notice is also kept on
+# its own: the notices of the package are component properties (CycloneDX) and
+# SPDX annotations, and those of a license are properties of its license
+# entry (CycloneDX) and SPDX annotations, as neither format has a copyright on
+# a license.
 license(
     name = "copyrighted_license",
     copyright_notices = {
         "MIT": ["Copyright © 2026 The authors of this stuff."],
-        "Apache-2.0": ["Copyright © 1999 A. Cöntributor"],
+        "Apache-2.0": ["Copyright © 2010 C. Cöntributor"],
     },
     expression = "MIT OR Apache-2.0",
 )
@@ -790,4 +792,68 @@ sbom_golden_test(
     name = "copyright_cyclonedx_golden_test",
     golden = "testdata/copyright_cyclonedx.json",
     report = ":copyright_cyclonedx",
+)
+
+# A notice declared both on the package and on its license is aggregated once,
+# and stays on each of them.
+copyright_notice(
+    name = "overlap_notice",
+    text = [
+        "Copyright © 2026 The authors of this stuff.",
+        "Copyright © 1999 A. Cöntributor",
+    ],
+)
+
+license(
+    name = "overlap_license",
+    copyright_notices = ["Copyright © 1999 A. Cöntributor"],
+    kind = "@package_metadata//licenses/spdx:MIT",
+)
+
+package_metadata(
+    name = "overlap_metadata",
+    attributes = [
+        ":overlap_license",
+        ":overlap_notice",
+    ],
+    purl = "pkg:generic/overlap@1.0.0",
+)
+
+filegroup(
+    name = "overlap",
+    applicable_licenses = [":overlap_metadata"],
+)
+
+filegroup(
+    name = "overlap_app",
+    srcs = [":overlap"],
+    applicable_licenses = [":app_metadata"],
+)
+
+sbom(
+    name = "overlap_sbom",
+    target = ":overlap_app",
+)
+
+spdx(
+    name = "overlap_spdx",
+    format = "json-ld",
+    sbom = ":overlap_sbom",
+)
+
+sbom_golden_test(
+    name = "overlap_spdx_golden_test",
+    golden = "testdata/overlap_spdx.json",
+    report = ":overlap_spdx",
+)
+
+cyclonedx(
+    name = "overlap_cyclonedx",
+    sbom = ":overlap_sbom",
+)
+
+sbom_golden_test(
+    name = "overlap_cyclonedx_golden_test",
+    golden = "testdata/overlap_cyclonedx.json",
+    report = ":overlap_cyclonedx",
 )

@@ -43,3 +43,18 @@ func TestCopyrightNoticeAttributeInvalid(t *testing.T) {
 		})
 	}
 }
+
+func TestAggregateCopyrightText(t *testing.T) {
+	notices := &CopyrightNoticeAttribute{"A", "B"}
+	licenses := &LicenseAttribute{Expression: &LicenseExpression{
+		Operator: LicenseOr,
+		Operands: []LicenseExpression{
+			{Kind: &LicenseKind{Identifier: "MIT", Copyright: []string{"B", "C"}}},
+			{Kind: &LicenseKind{Identifier: "Apache-2.0", Copyright: []string{"D"}}},
+		},
+	}}
+	assert.Equal(t, "A\nB\nC\nD", AggregateCopyrightText(notices, licenses))
+	assert.Equal(t, "A\nB", AggregateCopyrightText(notices, nil))
+	assert.Equal(t, "B\nC\nD", AggregateCopyrightText(nil, licenses))
+	assert.Equal(t, "", AggregateCopyrightText(nil, nil))
+}

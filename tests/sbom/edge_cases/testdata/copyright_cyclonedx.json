@@ -4,7 +4,7 @@
   "components": [
     {
       "bom-ref": "pkg:generic/copyrighted@1.0.0",
-      "copyright": "Copyright © 2026 The authors of this stuff.\nCopyright © 1999 A. Cöntributor",
+      "copyright": "Copyright © 2026 The authors of this stuff.\nCopyright © 1999 A. Cöntributor\nCopyright © 2010 C. Cöntributor",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0",
@@ -15,7 +15,7 @@
             },
             {
               "name": "bazel:copyright:Apache-2.0",
-              "value": "Copyright © 1999 A. Cöntributor"
+              "value": "Copyright © 2010 C. Cöntributor"
             }
           ]
         }

@@ -54,3 +54,29 @@ func (a *CopyrightNoticeAttribute) Text() string {
 	}
 	return strings.Join(*a, "\n")
 }
+
+// AggregateCopyrightText returns the text of the spec-level copyright of a
+// package: its own notices followed by the notices of its licenses, without
+// duplicates, one per line. Either argument may be nil. The notices stay
+// available one by one on the attributes.
+func AggregateCopyrightText(notices *CopyrightNoticeAttribute, licenses *LicenseAttribute) string {
+	var all []string
+	seen := map[string]bool{}
+	add := func(notice string) {
+		if !seen[notice] {
+			seen[notice] = true
+			all = append(all, notice)
+		}
+	}
+	if notices != nil {
+		for _, notice := range *notices {
+			add(notice)
+		}
+	}
+	if licenses != nil {
+		for _, c := range licenses.CopyrightNotices() {
+			add(c.Notice)
+		}
+	}
+	return strings.Join(all, "\n")
+}

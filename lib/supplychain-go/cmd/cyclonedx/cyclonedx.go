@@ -257,7 +257,7 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 		if err != nil {
 			return cdx.Component{}, fmt.Errorf("error reading copyright notice of %s: %w", node.Label, err)
 		}
-		component.Copyright = copyrightAttribute.Text()
+		component.Copyright = supplychain.AggregateCopyrightText(copyrightAttribute, licenseAttribute)
 		if copyrightAttribute != nil {
 			// The `copyright` is a single string: the notices are also
 			// properties, one each, so that they stay separate.
