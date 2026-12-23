@@ -300,6 +300,21 @@ func TestGenerateBOM_MapsCopyrightNotice(t *testing.T) {
 			if got := (*bom.Components)[0].Copyright; got != tc.want {
 				t.Fatalf("Copyright = %q, want %q", got, tc.want)
 			}
+			var notices []string
+			if properties := (*bom.Components)[0].Properties; properties != nil {
+				for _, p := range *properties {
+					if p.Name == "bazel:copyright" {
+						notices = append(notices, p.Value)
+					}
+				}
+			}
+			var wantNotices []string
+			if tc.want != "" {
+				wantNotices = strings.Split(tc.want, "\n")
+			}
+			if !reflect.DeepEqual(notices, wantNotices) {
+				t.Fatalf("bazel:copyright properties = %q, want %q", notices, wantNotices)
+			}
 		})
 	}
 }

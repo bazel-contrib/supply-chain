@@ -21,7 +21,8 @@ SBOMs presume that.
 
 SBOM generators report the notices of a package, one per line, as the
 CycloneDX `copyright` of the component and as the `software_copyrightText`
-of the SPDX 3.0.1 package.
+of the SPDX 3.0.1 package. CycloneDX also gets each notice as a
+`bazel:copyright` property of the component, so that they stay separate.
 
 Usage:
 

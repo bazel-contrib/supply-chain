@@ -13,6 +13,14 @@
       "name": "copyrighted",
       "properties": [
         {
+          "name": "bazel:copyright",
+          "value": "Copyright © 2026 The authors of this stuff."
+        },
+        {
+          "name": "bazel:copyright",
+          "value": "Copyright © 1999 A. Cöntributor"
+        },
+        {
           "name": "bazel:copyright:MIT",
           "value": "Copyright © 2026 The authors of this stuff."
         },

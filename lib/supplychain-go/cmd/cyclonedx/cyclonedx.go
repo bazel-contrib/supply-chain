@@ -258,6 +258,14 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 			return cdx.Component{}, fmt.Errorf("error reading copyright notice of %s: %w", node.Label, err)
 		}
 		component.Copyright = copyrightAttribute.Text()
+		if copyrightAttribute != nil {
+			// The `copyright` is a single string: the notices are also
+			// properties, one each, so that they stay separate.
+			for _, notice := range *copyrightAttribute {
+				properties := append(valueOrEmpty(component.Properties), cdx.Property{Name: "bazel:copyright", Value: notice})
+				component.Properties = &properties
+			}
+		}
 		if licenseAttribute != nil {
 			// CycloneDX has no copyright on a license: the notices of a
 			// license are properties of the component, named after it.
