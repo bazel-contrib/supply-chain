@@ -122,3 +122,27 @@ func TestLicenseAttributeRejectsOrLaterOnCustomLicense(t *testing.T) {
 		t.Fatalf("or_later on an SPDX license: %v", err)
 	}
 }
+
+func TestLicenseAttributeComparesEffectiveTexts(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "LICENSE")
+	if err := os.WriteFile(path, []byte("MIT"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// One MIT names the license file of the attribute, the other inherits it.
+	json := `{"text":"` + path + `","expression":{"operator":"AND","operands":[{"kind":{"identifier":"MIT","name":"MIT","text":"` + path + `"}},{"kind":{"identifier":"MIT","name":"MIT"}}]}}`
+	if _, err := LicenseAttributeDescriptor.Parser(strings.NewReader(json)); err != nil {
+		t.Fatalf("a license inheriting the file of the attribute is the same as naming it: %v", err)
+	}
+}
+
+func TestLicenseKindsKeepsExceptionAndLicenseOfOneIdentifier(t *testing.T) {
+	var e LicenseExpression
+	j := `{"operator":"WITH","operands":[{"kind":{"identifier":"LicenseRef-x","name":"X license"}}],"exception":{"identifier":"LicenseRef-x","name":"X exception"}}`
+	if err := json.Unmarshal([]byte(j), &e); err != nil {
+		t.Fatal(err)
+	}
+	kinds := e.Kinds()
+	if len(kinds) != 2 || kinds[0].Name != "X license" || kinds[1].Name != "X exception" {
+		t.Fatalf("Kinds() = %#v, want the license then the exception", kinds)
+	}
+}

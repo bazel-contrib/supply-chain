@@ -43,7 +43,7 @@ var LicenseAttributeDescriptor = PackageAttributeDescriptor[LicenseAttribute]{
 				return nil, err
 			}
 		}
-		if err := a.Expression.checkConsistent(); err != nil {
+		if err := a.Expression.checkConsistent(a.Text); err != nil {
 			return nil, err
 		}
 		return &a, nil
@@ -173,9 +173,10 @@ func (e LicenseExpression) validate() error {
 
 // checkConsistent fails if the expression uses one license, or one exception,
 // more than once with different attributes: another name, other copyright
-// notices, or a license file of another content. What is reported for an
+// notices, or a license file of another content. A license without a file of its own
+// has the license file of the attribute, `fallback`. What is reported for an
 // identifier would depend on which occurrence is read first.
-func (e LicenseExpression) checkConsistent() error {
+func (e LicenseExpression) checkConsistent(fallback string) error {
 	type key struct {
 		id        string
 		exception bool
@@ -192,7 +193,7 @@ func (e LicenseExpression) checkConsistent() error {
 			seen[k] = kind
 			return
 		}
-		if why := differences(first, kind); why != "" {
+		if why := differences(first, kind, fallback); why != "" {
 			err = fmt.Errorf("invalid license expression: %q is used more than once with different %s", k.id, why)
 		}
 	}
@@ -214,16 +215,25 @@ func (e LicenseExpression) checkConsistent() error {
 
 // differences names what differs between two uses of the same identifier, or
 // returns the empty string if they are the same.
-func differences(a, b LicenseKind) string {
+func differences(a, b LicenseKind, fallback string) string {
 	switch {
 	case a.Name != b.Name:
 		return "names"
 	case !slices.Equal(a.Copyright, b.Copyright):
 		return "copyright notices"
-	case !sameFile(a.Text, b.Text):
+	case !sameFile(effectiveText(a, fallback), effectiveText(b, fallback)):
 		return "license files"
 	}
 	return ""
+}
+
+// effectiveText is the license file of the kind: its own, or else the license
+// file of the attribute, as `Texts` resolves it.
+func effectiveText(k LicenseKind, fallback string) string {
+	if k.Text != "" {
+		return k.Text
+	}
+	return fallback
 }
 
 // sameFile returns whether two license file paths hold the same content. Two
@@ -325,19 +335,23 @@ func (e LicenseExpression) IsSingle() bool {
 // Kinds returns all license kinds and exceptions referenced by the
 // expression, in order of appearance and without duplicates.
 func (e LicenseExpression) Kinds() []LicenseKind {
+	type key struct {
+		id        string
+		exception bool
+	}
 	var kinds []LicenseKind
-	seen := map[string]bool{}
+	seen := map[key]bool{}
 	var walk func(LicenseExpression)
 	walk = func(n LicenseExpression) {
-		if n.Kind != nil && !seen[n.Kind.Identifier] {
-			seen[n.Kind.Identifier] = true
+		if n.Kind != nil && !seen[key{n.Kind.Identifier, false}] {
+			seen[key{n.Kind.Identifier, false}] = true
 			kinds = append(kinds, *n.Kind)
 		}
 		for _, o := range n.Operands {
 			walk(o)
 		}
-		if n.Exception != nil && !seen[n.Exception.Identifier] {
-			seen[n.Exception.Identifier] = true
+		if n.Exception != nil && !seen[key{n.Exception.Identifier, true}] {
+			seen[key{n.Exception.Identifier, true}] = true
 			kinds = append(kinds, *n.Exception)
 		}
 	}

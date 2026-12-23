@@ -290,12 +290,14 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 	}
 
 	// Handle root component
+	seenBOMRef := make(map[string]bool)
 	if classifications.RootComponent != nil {
 		comp, compAnnotations, err := createComponent(classifications.RootComponent)
 		if err != nil {
 			return nil, err
 		}
 		rootComponent = &comp
+		seenBOMRef[comp.BOMRef] = true
 		annotations = append(annotations, compAnnotations...)
 	}
 
@@ -303,7 +305,6 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 	// BOMRef was already added (classification should already be unique per
 	// component, but a duplicate BOMRef is invalid CycloneDX, so guard here
 	// too).
-	seenBOMRef := make(map[string]bool)
 	addComponent := func(node *sbom.NodeConfig) error {
 		comp, compAnnotations, err := createComponent(node)
 		if err != nil {
@@ -483,36 +484,32 @@ func annotateLicenseCopyrights(componentRef string, attribute *supplychain.Licen
 		return nil
 	}
 	details := *(*licenses)[0].ExpressionDetails
-	refs := map[string]string{}
 	counts := map[string]int{}
 	var annotations []cdx.Annotation
 	for _, c := range attribute.CopyrightNotices() {
-		ref, ok := refs[c.License]
-		if !ok {
-			for i := range details {
-				if details[i].LicenseIdentifier == c.License {
-					ref = "license:" + componentRef + ":" + c.License
-					details[i].BOMRef = ref
-				}
+		// The notices of a license apply to each of its terms in the
+		// expression: `GPL-2.0-only` and `GPL-2.0-only+` alike.
+		for i := range details {
+			id := details[i].LicenseIdentifier
+			if id != c.License && id != c.License+"+" {
+				continue
 			}
-			refs[c.License] = ref
+			ref := "license:" + componentRef + ":" + id
+			details[i].BOMRef = ref
+			counts[id]++
+			subjects := []cdx.BOMReference{cdx.BOMReference(ref)}
+			annotations = append(annotations, cdx.Annotation{
+				// The annotation has no type, so its `bom-ref` marks it as the
+				// n-th copyright notice of a license of the component.
+				BOMRef:   fmt.Sprintf("copyright:%s:%s:%d", componentRef, id, counts[id]),
+				Subjects: &subjects,
+				Annotator: &cdx.Annotator{Component: &cdx.Component{
+					Type: cdx.ComponentTypeApplication,
+					Name: "Bazel Supply Chain Tools CycloneDX generator",
+				}},
+				Text: c.Notice,
+			})
 		}
-		if ref == "" {
-			continue
-		}
-		counts[c.License]++
-		subjects := []cdx.BOMReference{cdx.BOMReference(ref)}
-		annotations = append(annotations, cdx.Annotation{
-			// The annotation has no type, so its `bom-ref` marks it as the
-			// n-th copyright notice of a license of the component.
-			BOMRef:   fmt.Sprintf("copyright:%s:%s:%d", componentRef, c.License, counts[c.License]),
-			Subjects: &subjects,
-			Annotator: &cdx.Annotator{Component: &cdx.Component{
-				Type: cdx.ComponentTypeApplication,
-				Name: "Bazel Supply Chain Tools CycloneDX generator",
-			}},
-			Text: c.Notice,
-		})
 	}
 	return annotations
 }
