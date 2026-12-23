@@ -23,6 +23,9 @@
               }
             },
             {
+              "licenseIdentifier": "Apache-2.0"
+            },
+            {
               "licenseIdentifier": "LicenseRef-acme",
               "text": {
                 "content": "ACME license text\n",

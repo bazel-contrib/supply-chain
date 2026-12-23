@@ -408,9 +408,9 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 // licensesOf converts the license attribute of a package to CycloneDX: a
 // single license is identified by its SPDX identifier, or by its name if it is
 // custom, with its text if the license has a file.
-// Anything else is an SPDX license expression, with the text of each of its
-// licenses and exceptions as the `expressionDetails`, which CycloneDX 1.7
-// relates to the identifiers of the expression. An identifier without a file
+// Anything else is an SPDX license expression, with each of its licenses and
+// exceptions as the `expressionDetails`, which CycloneDX 1.7 relates to the
+// identifiers of the expression, with its text if it has one. An identifier without a file
 // of its own gets the file of the whole attribute, but only when another
 // identifier has a file of its own: a lone file of the attribute is a
 // description of the package, not of one identifier.
@@ -480,22 +480,23 @@ func expressionDetailsOf(root supplychain.LicenseExpression, fallback string) ([
 	var details []cdx.LicenseExpressionDetail
 	seen := map[string]bool{}
 	add := func(id string, kind supplychain.LicenseKind) error {
+		if seen[id] {
+			return nil
+		}
+		seen[id] = true
+		detail := cdx.LicenseExpressionDetail{LicenseIdentifier: id}
 		path := kind.Text
 		if path == "" {
 			path = fallback
 		}
-		if path == "" || seen[id] {
-			return nil
+		if path != "" {
+			content, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			detail.Text = &cdx.AttachedText{ContentType: "text/plain", Content: string(content)}
 		}
-		seen[id] = true
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		details = append(details, cdx.LicenseExpressionDetail{
-			LicenseIdentifier: id,
-			Text:              &cdx.AttachedText{ContentType: "text/plain", Content: string(content)},
-		})
+		details = append(details, detail)
 		return nil
 	}
 	var walk func(e supplychain.LicenseExpression) error

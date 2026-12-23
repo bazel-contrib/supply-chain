@@ -8,6 +8,14 @@
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0",
+          "expressionDetails": [
+            {
+              "licenseIdentifier": "MIT"
+            },
+            {
+              "licenseIdentifier": "Apache-2.0"
+            }
+          ],
           "properties": [
             {
               "name": "bazel:copyright:MIT",
