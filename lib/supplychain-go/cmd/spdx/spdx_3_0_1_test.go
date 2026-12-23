@@ -197,8 +197,8 @@ func TestGenerateDocument301_MapsCopyrightNotice(t *testing.T) {
 		}
 	}
 	want := []string{
-		"copyright-dep-0-1 Copyright notice: Copyright © 2026 The authors",
-		"copyright-dep-0-2 Copyright notice: Copyright © 1999 A. Cöntributor",
+		"copyright-dep-0-1 Copyright © 2026 The authors",
+		"copyright-dep-0-2 Copyright © 1999 A. Cöntributor",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("annotations = %q, want %q", got, want)
@@ -232,9 +232,9 @@ func TestGenerateDocument301_AnnotatesLicenseCopyrightNotices(t *testing.T) {
 		}
 	}
 	want := []string{
-		"copyright-dep-0-MIT-1 Copyright notice of license MIT: Copyright © 2026 The authors",
-		"copyright-dep-0-Apache-2.0-1 Copyright notice of license Apache-2.0: Copyright © 2019 A. Cöntributor",
-		"copyright-dep-0-Apache-2.0-2 Copyright notice of license Apache-2.0: Copyright © 2020 B. Cöntributor",
+		"copyright-dep-0-MIT-1 Copyright © 2026 The authors",
+		"copyright-dep-0-Apache-2.0-1 Copyright © 2019 A. Cöntributor",
+		"copyright-dep-0-Apache-2.0-2 Copyright © 2020 B. Cöntributor",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("annotations = %q, want %q", got, want)

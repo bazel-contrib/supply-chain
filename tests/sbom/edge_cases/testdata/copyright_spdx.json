@@ -26,7 +26,7 @@
       "annotationType": "other",
       "creationInfo": "_:CreationInfo-1",
       "spdxId": "SPDXRef:copyright-dep-1-1",
-      "statement": "Copyright notice: Copyright © 2026 The authors of this stuff.",
+      "statement": "Copyright © 2026 The authors of this stuff.",
       "subject": "SPDXRef:dep-1",
       "type": "Annotation"
     },
@@ -34,7 +34,7 @@
       "annotationType": "other",
       "creationInfo": "_:CreationInfo-1",
       "spdxId": "SPDXRef:copyright-dep-1-2",
-      "statement": "Copyright notice: Copyright © 1999 A. Cöntributor",
+      "statement": "Copyright © 1999 A. Cöntributor",
       "subject": "SPDXRef:dep-1",
       "type": "Annotation"
     },
@@ -42,7 +42,7 @@
       "annotationType": "other",
       "creationInfo": "_:CreationInfo-1",
       "spdxId": "SPDXRef:copyright-dep-1-Apache-2.0-1",
-      "statement": "Copyright notice of license Apache-2.0: Copyright © 2010 C. Cöntributor",
+      "statement": "Copyright © 2010 C. Cöntributor",
       "subject": "SPDXRef:dep-1",
       "type": "Annotation"
     },
@@ -50,7 +50,7 @@
       "annotationType": "other",
       "creationInfo": "_:CreationInfo-1",
       "spdxId": "SPDXRef:copyright-dep-1-MIT-1",
-      "statement": "Copyright notice of license MIT: Copyright © 2026 The authors of this stuff.",
+      "statement": "Copyright © 2026 The authors of this stuff.",
       "subject": "SPDXRef:dep-1",
       "type": "Annotation"
     },

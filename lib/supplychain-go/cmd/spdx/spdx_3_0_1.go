@@ -275,9 +275,10 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 	// `copyrightText` is a single string, so each notice of the package is
 	// also an annotation of it. SPDX has no copyright on a license: the
 	// notices of a license are annotations of the package too. An annotation
-	// has no type, so its id marks it: `copyright-<package>-<n>` for the n-th
-	// notice of the package, `copyright-<package>-<license>-<n>` for the n-th
-	// notice of one of its licenses.
+	// has no type, so its id marks it, and its statement is the notice alone:
+	// `copyright-<package>-<n>` for the n-th notice of the package,
+	// `copyright-<package>-<license>-<n>` for the n-th notice of one of its
+	// licenses.
 	annotate := func(pkg *spdx.Package, id, statement string) {
 		sbomElement.Elements = append(sbomElement.Elements, &spdx.Annotation{
 			ID:           id,
@@ -290,15 +291,14 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 	for _, pkg := range packages {
 		if notices, ok := copyrightOf[pkg]; ok {
 			for i, notice := range *notices {
-				annotate(pkg, fmt.Sprintf("copyright-%s-%d", pkg.ID, i+1), "Copyright notice: "+notice)
+				annotate(pkg, fmt.Sprintf("copyright-%s-%d", pkg.ID, i+1), notice)
 			}
 		}
 		if attribute, ok := licenseOf[pkg]; ok {
 			counts := map[string]int{}
 			for _, c := range attribute.CopyrightNotices() {
 				counts[c.License]++
-				annotate(pkg, fmt.Sprintf("copyright-%s-%s-%d", pkg.ID, c.License, counts[c.License]),
-					fmt.Sprintf("Copyright notice of license %s: %s", c.License, c.Notice))
+				annotate(pkg, fmt.Sprintf("copyright-%s-%s-%d", pkg.ID, c.License, counts[c.License]), c.Notice)
 			}
 		}
 	}
