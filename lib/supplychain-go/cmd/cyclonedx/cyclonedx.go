@@ -266,15 +266,6 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 				component.Properties = &properties
 			}
 		}
-		if licenseAttribute != nil {
-			// CycloneDX has no copyright on a license: the notices of a
-			// license are properties of the component, named after it.
-			for _, c := range licenseAttribute.CopyrightNotices() {
-				properties := append(valueOrEmpty(component.Properties), cdx.Property{Name: "bazel:copyright:" + c.License, Value: c.Notice})
-				component.Properties = &properties
-			}
-		}
-
 		supplierAttribute, err := supplychain.GetSupplierAttribute(pkgMetadata)
 		if err != nil {
 			return cdx.Component{}, fmt.Errorf("error reading supplier of %s: %w", node.Label, err)
@@ -438,6 +429,12 @@ func licensesOf(attribute *supplychain.LicenseAttribute) (*cdx.Licenses, error) 
 		if len(details) > 0 {
 			choice.ExpressionDetails = &details
 		}
+		// A license of an expression has no entry of its own: the notices of
+		// each are properties of the expression, named after the license.
+		for _, c := range attribute.CopyrightNotices() {
+			properties := append(valueOrEmpty(choice.Properties), cdx.Property{Name: "bazel:copyright:" + c.License, Value: c.Notice})
+			choice.Properties = &properties
+		}
 		return &cdx.Licenses{choice}, nil
 	}
 	kind := root.Kind
@@ -458,6 +455,11 @@ func licensesOf(attribute *supplychain.LicenseAttribute) (*cdx.Licenses, error) 
 			return nil, err
 		}
 		license.Text = &cdx.AttachedText{ContentType: "text/plain", Content: string(content)}
+	}
+	// CycloneDX has no copyright on a license: its notices are properties.
+	for _, c := range attribute.CopyrightNotices() {
+		properties := append(valueOrEmpty(license.Properties), cdx.Property{Name: "bazel:copyright", Value: c.Notice})
+		license.Properties = &properties
 	}
 	return &cdx.Licenses{{License: &license}}, nil
 }
