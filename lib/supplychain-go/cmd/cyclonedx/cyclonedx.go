@@ -290,30 +290,32 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 	}
 
 	// Handle root component
-	seenBOMRef := make(map[string]bool)
+	// The label of the component that has each BOMRef.
+	seenBOMRef := make(map[string]string)
 	if classifications.RootComponent != nil {
 		comp, compAnnotations, err := createComponent(classifications.RootComponent)
 		if err != nil {
 			return nil, err
 		}
 		rootComponent = &comp
-		seenBOMRef[comp.BOMRef] = true
+		seenBOMRef[comp.BOMRef] = classifications.RootComponent.Label
 		annotations = append(annotations, compAnnotations...)
 	}
 
-	// Add direct and transitive dependencies, skipping any component whose
-	// BOMRef was already added (classification should already be unique per
-	// component, but a duplicate BOMRef is invalid CycloneDX, so guard here
-	// too).
+	// Add direct and transitive dependencies. Two components with the same
+	// BOMRef are invalid CycloneDX. Classification already merges the targets
+	// that share a metadata file, so this is the case of distinct metadata
+	// files that declare the same package URL: they are not told apart by
+	// anything, and one of them would silently replace the other.
 	addComponent := func(node *sbom.NodeConfig) error {
 		comp, compAnnotations, err := createComponent(node)
 		if err != nil {
 			return err
 		}
-		if seenBOMRef[comp.BOMRef] {
-			return nil
+		if label, ok := seenBOMRef[comp.BOMRef]; ok {
+			return fmt.Errorf("%s and %s declare the same package URL %s in distinct metadata files", label, node.Label, comp.BOMRef)
 		}
-		seenBOMRef[comp.BOMRef] = true
+		seenBOMRef[comp.BOMRef] = node.Label
 		components = append(components, comp)
 		annotations = append(annotations, compAnnotations...)
 		return nil

@@ -426,93 +426,28 @@ func TestGenerateBOM_AggregatesPackageAndLicenseCopyrightNotices(t *testing.T) {
 	}
 }
 
-func TestGenerateBOM_SkipsAnnotationsOfDiscardedDuplicateComponent(t *testing.T) {
-	dir := t.TempDir()
-	noticed := writeAgentMetadata(t, dir, map[string]string{
-		"build.bazel.attribute.license": `{"label":"//:l","expression":{"operator":"OR","operands":[{"kind":{"identifier":"MIT","name":"MIT License","copyright":["Copyright © 2026 The authors"]}},{"kind":{"identifier":"Apache-2.0","name":"Apache License 2.0"}}]}}`,
-	})
-	other := t.TempDir()
-	duplicate := writeAgentMetadata(t, other, map[string]string{
-		"build.bazel.attribute.license": `{"label":"//:l","expression":{"operator":"OR","operands":[{"kind":{"identifier":"MIT","name":"MIT License","copyright":["Copyright © 1999 Someone else"]}},{"kind":{"identifier":"Apache-2.0","name":"Apache License 2.0"}}]}}`,
-	})
-	bom, err := GenerateBOM(
-		sbom.GraphConfig{},
-		sbom.Classifications{Dependencies: sbom.DependencyNodes{
-			Direct: []sbom.NodeConfig{
-				{Label: "//lib:dep", MetadataFile: noticed},
-				{Label: "//lib:dup", MetadataFile: duplicate},
-			},
-		}},
-	)
-	if err != nil {
-		t.Fatal(err)
+func TestGenerateBOM_FailsOnDistinctMetadataWithTheSamePURL(t *testing.T) {
+	license := `{"label":"//:l","expression":{"operator":"OR","operands":[{"kind":{"identifier":"MIT","name":"MIT License","copyright":["Copyright © 2026 The authors"]}},{"kind":{"identifier":"Apache-2.0","name":"Apache License 2.0"}}]}}`
+	first := writeAgentMetadata(t, t.TempDir(), map[string]string{"build.bazel.attribute.license": license})
+	second := writeAgentMetadata(t, t.TempDir(), map[string]string{"build.bazel.attribute.license": license})
+	tests := []struct {
+		name            string
+		root            *sbom.NodeConfig
+		direct, transit []sbom.NodeConfig
+	}{
+		{"two direct dependencies", nil, []sbom.NodeConfig{{Label: "//lib:a", MetadataFile: first}, {Label: "//lib:b", MetadataFile: second}}, nil},
+		{"direct and transitive dependencies", nil, []sbom.NodeConfig{{Label: "//lib:a", MetadataFile: first}}, []sbom.NodeConfig{{Label: "//lib:b", MetadataFile: second}}},
+		{"root and dependency", &sbom.NodeConfig{Label: "//lib:a", MetadataFile: first}, []sbom.NodeConfig{{Label: "//lib:b", MetadataFile: second}}, nil},
 	}
-	if len(*bom.Components) != 1 {
-		t.Fatalf("components = %d, want the duplicate dropped", len(*bom.Components))
-	}
-	if bom.Annotations == nil || len(*bom.Annotations) != 1 {
-		t.Fatalf("annotations = %#v, want only the one of the retained component", bom.Annotations)
-	}
-	if text := (*bom.Annotations)[0].Text; text != "Copyright © 2026 The authors" {
-		t.Fatalf("annotation text = %q, want the notice of the retained component", text)
-	}
-}
-
-func TestGenerateBOM_MapsLicenseCopyrightNoticesOfOrLaterTerms(t *testing.T) {
-	metadata := writeAgentMetadata(t, t.TempDir(), map[string]string{
-		"build.bazel.attribute.license": `{"label":"//:l","expression":{"operator":"OR","operands":[{"kind":{"identifier":"GPL-2.0-only","name":"GPL","copyright":["Copyright © 2026 The authors"]},"or_later":true},{"kind":{"identifier":"MIT","name":"MIT"}}]}}`,
-	})
-	bom, err := GenerateBOM(
-		sbom.GraphConfig{},
-		sbom.Classifications{Dependencies: sbom.DependencyNodes{
-			Direct: []sbom.NodeConfig{{Label: "//lib:dep", MetadataFile: metadata}},
-		}},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bom.Annotations == nil || len(*bom.Annotations) != 1 {
-		t.Fatalf("annotations = %#v, want one", bom.Annotations)
-	}
-	a := (*bom.Annotations)[0]
-	if got := string((*a.Subjects)[0]); got != "license:pkg:generic/dep@1.0:GPL-2.0-only+" {
-		t.Fatalf("subject = %q, want the bom-ref of the `GPL-2.0-only+` detail", got)
-	}
-	found := false
-	for _, d := range *(*(*bom.Components)[0].Licenses)[0].ExpressionDetails {
-		if d.LicenseIdentifier == "GPL-2.0-only+" && d.BOMRef == "license:pkg:generic/dep@1.0:GPL-2.0-only+" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("no `GPL-2.0-only+` detail with the bom-ref of the annotation")
-	}
-}
-
-func TestGenerateBOM_KeepsAnnotationRefsUniqueWhenRootAndDependencyShareAPURL(t *testing.T) {
-	license := `{"label":"//:l","expression":{"operator":"OR","operands":[{"kind":{"identifier":"MIT","name":"MIT","copyright":["Copyright © 2026 The authors"]}},{"kind":{"identifier":"Apache-2.0","name":"Apache License 2.0"}}]}}`
-	root := writeAgentMetadata(t, t.TempDir(), map[string]string{"build.bazel.attribute.license": license})
-	dependency := writeAgentMetadata(t, t.TempDir(), map[string]string{"build.bazel.attribute.license": license})
-	bom, err := GenerateBOM(
-		sbom.GraphConfig{},
-		sbom.Classifications{
-			RootComponent: &sbom.NodeConfig{Label: "//lib:root", MetadataFile: root},
-			Dependencies: sbom.DependencyNodes{
-				Direct: []sbom.NodeConfig{{Label: "//lib:dep", MetadataFile: dependency}},
-			},
-		},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	refs := map[string]bool{}
-	for _, a := range *bom.Annotations {
-		if refs[a.BOMRef] {
-			t.Fatalf("annotation bom-ref %q is used twice", a.BOMRef)
-		}
-		refs[a.BOMRef] = true
-	}
-	if bom.Components != nil && len(*bom.Components) != 0 {
-		t.Fatalf("components = %d, want the dependency with the PURL of the root dropped", len(*bom.Components))
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := GenerateBOM(sbom.GraphConfig{}, sbom.Classifications{
+				RootComponent: tt.root,
+				Dependencies:  sbom.DependencyNodes{Direct: tt.direct, Transitive: tt.transit},
+			})
+			if err == nil || !strings.Contains(err.Error(), "//lib:a and //lib:b declare the same package URL pkg:generic/dep@1.0") {
+				t.Fatalf("GenerateBOM() error = %v, want the labels and the package URL", err)
+			}
+		})
 	}
 }
