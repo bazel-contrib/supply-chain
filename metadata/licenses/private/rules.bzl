@@ -109,6 +109,8 @@ def _license_impl(ctx):
         kind = ctx.attr.kind[LicenseKindInfo]
     else:
         kind = _find(ctx.attr.identifier, ctx.attr.kinds, False)
+    if ctx.attr.or_later and SPDX_IDS.get(kind.identifier.lower()) != kind.identifier:
+        fail("'+' is not allowed after the license reference '{}': only an SPDX license identifier can be followed by '+'".format(kind.identifier))
     text = ctx.file.text
     fallback = ctx.file.fallback_text
     leaf = LicenseExpressionInfo(kind = kind, or_later = ctx.attr.or_later, text = text)
