@@ -76,6 +76,16 @@
     },
     {
       "creationInfo": "_:CreationInfo-1",
+      "from": "SPDXRef:copyright-dep-1-MIT-1",
+      "relationshipType": "other",
+      "spdxId": "SPDXRef:rel-2",
+      "to": [
+        "https://spdx.org/licenses/MIT"
+      ],
+      "type": "Relationship"
+    },
+    {
+      "creationInfo": "_:CreationInfo-1",
       "element": [
         "SPDXRef:SoftwareAgent-1",
         "SPDXRef:Tool-1",
@@ -86,6 +96,7 @@
         "SPDXRef:dep-1",
         "SPDXRef:rel-0",
         "SPDXRef:rel-1",
+        "SPDXRef:rel-2",
         "https://spdx.org/licenses/MIT"
       ],
       "rootElement": [

@@ -239,4 +239,25 @@ func TestGenerateDocument301_AnnotatesLicenseCopyrightNotices(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("annotations = %q, want %q", got, want)
 	}
+	// Each license notice is related to the element of its license.
+	related := map[string]string{}
+	for _, element := range doc.RootElements[0].(*spdx.SBOM).Elements {
+		r, ok := element.(*spdx.Relationship)
+		if !ok || r.Type != spdx.RelationshipType_Other {
+			continue
+		}
+		a, ok := r.From.(*spdx.Annotation)
+		if !ok || len(r.To) != 1 {
+			t.Fatalf("relationship = %#v, want from an annotation to one element", r)
+		}
+		related[a.ID] = r.To[0].GetID()
+	}
+	wantRelated := map[string]string{
+		"copyright-dep-0-MIT-1":        "https://spdx.org/licenses/MIT",
+		"copyright-dep-0-Apache-2.0-1": "https://spdx.org/licenses/Apache-2.0",
+		"copyright-dep-0-Apache-2.0-2": "https://spdx.org/licenses/Apache-2.0",
+	}
+	if !reflect.DeepEqual(related, wantRelated) {
+		t.Fatalf("annotation relationships = %q, want %q", related, wantRelated)
+	}
 }

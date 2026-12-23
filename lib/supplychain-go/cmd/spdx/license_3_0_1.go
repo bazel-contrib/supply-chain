@@ -31,14 +31,16 @@ type licenseKey struct {
 
 // declaredLicenses creates the license elements of the packages and the
 // hasDeclaredLicense relationships to them. Relationship ids start at
-// firstRelationship.
-func declaredLicenses(packages []*spdx.Package, licenseOf map[*spdx.Package]*supplychain.LicenseAttribute, firstRelationship int) ([]spdx.AnyElement, []*spdx.Relationship, error) {
+// firstRelationship. It also returns, by package, the element of each license
+// that has copyright notices, by the identifier it has in the expression.
+func declaredLicenses(packages []*spdx.Package, licenseOf map[*spdx.Package]*supplychain.LicenseAttribute, firstRelationship int) ([]spdx.AnyElement, []*spdx.Relationship, map[*spdx.Package]map[string]spdx.AnyElement, error) {
 	c := &licenseCollector{
 		byKey:    make(map[licenseKey]spdx.AnyElement),
 		variants: make(map[string]int),
 		nodes:    make(map[string]int),
 	}
 	var relationships []*spdx.Relationship
+	noticed := make(map[*spdx.Package]map[string]spdx.AnyElement)
 	for _, pkg := range packages {
 		attribute, ok := licenseOf[pkg]
 		if !ok {
@@ -47,11 +49,11 @@ func declaredLicenses(packages []*spdx.Package, licenseOf map[*spdx.Package]*sup
 		root := attribute.Root()
 		text, err := attribute.Texts()
 		if err != nil {
-			return nil, nil, fmt.Errorf("reading the license text of %s: %w", pkg.Name, err)
+			return nil, nil, nil, fmt.Errorf("reading the license text of %s: %w", pkg.Name, err)
 		}
 		node, err := c.node(root, text)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		relationships = append(relationships, &spdx.Relationship{
 			ID:   fmt.Sprintf("rel-%d", firstRelationship+len(relationships)),
@@ -59,8 +61,17 @@ func declaredLicenses(packages []*spdx.Package, licenseOf map[*spdx.Package]*sup
 			To:   spdx.ElementList{node},
 			Type: spdx.RelationshipType_HasDeclaredLicense,
 		})
+		for _, kind := range root.Kinds() {
+			if len(kind.Copyright) == 0 {
+				continue
+			}
+			if noticed[pkg] == nil {
+				noticed[pkg] = make(map[string]spdx.AnyElement)
+			}
+			noticed[pkg][kind.RefID(false)] = c.license(kind, text[kind.Identifier])
+		}
 	}
-	return c.elements, relationships, nil
+	return c.elements, relationships, noticed, nil
 }
 
 func (c *licenseCollector) node(e supplychain.LicenseExpression, texts map[string]string) (spdx.AnyLicenseInfo, error) {
