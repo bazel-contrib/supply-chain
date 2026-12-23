@@ -82,6 +82,11 @@ func main() {
 		bom.Metadata = &cdx.Metadata{}
 	}
 	bom.Metadata.Timestamp = created.Format(time.RFC3339)
+	if bom.Annotations != nil {
+		for i := range *bom.Annotations {
+			(*bom.Annotations)[i].Timestamp = bom.Metadata.Timestamp
+		}
+	}
 
 	serialNumber, err := readSerialNumber(serialNumberPath)
 	if err != nil {
@@ -145,6 +150,7 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 	graph = sbom.NormalizeGraph(graph)
 	components := make([]cdx.Component, 0)
 	labelToBOMRef := make(map[string]string)
+	var annotations []cdx.Annotation
 	var rootComponent *cdx.Component
 
 	// Helper function to create component from node
@@ -202,6 +208,7 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 		if err != nil {
 			return cdx.Component{}, fmt.Errorf("error reading the license texts of %s: %w", node.Label, err)
 		}
+		annotations = append(annotations, annotateLicenseCopyrights(bomRef, licenseAttribute, component.Licenses)...)
 
 		integrity, err := supplychain.GetIntegrityAttribute(pkgMetadata)
 		if err != nil {
@@ -382,6 +389,9 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 	}
 
 	bom.Dependencies = dependencies
+	if len(annotations) > 0 {
+		bom.Annotations = &annotations
+	}
 
 	// Add metadata with tool information and root component
 	metadata := &cdx.Metadata{
@@ -429,12 +439,6 @@ func licensesOf(attribute *supplychain.LicenseAttribute) (*cdx.Licenses, error) 
 		if len(details) > 0 {
 			choice.ExpressionDetails = &details
 		}
-		// A license of an expression has no entry of its own: the notices of
-		// each are properties of the expression, named after the license.
-		for _, c := range attribute.CopyrightNotices() {
-			properties := append(valueOrEmpty(choice.Properties), cdx.Property{Name: "bazel:copyright:" + c.License, Value: c.Notice})
-			choice.Properties = &properties
-		}
 		return &cdx.Licenses{choice}, nil
 	}
 	kind := root.Kind
@@ -462,6 +466,47 @@ func licensesOf(attribute *supplychain.LicenseAttribute) (*cdx.Licenses, error) 
 		license.Properties = &properties
 	}
 	return &cdx.Licenses{{License: &license}}, nil
+}
+
+// annotateLicenseCopyrights reports the copyright notices of the licenses of
+// an expression. CycloneDX has no copyright on a license, and the details of
+// an expression take no properties, so each notice is an annotation of the
+// `expressionDetails` entry of its license, which gets a `bom-ref` for that
+// purpose. The licenses are those of the component `componentRef`, and the
+// notices of a single license are properties of its license object instead.
+// The timestamp of the annotations is set by the caller.
+func annotateLicenseCopyrights(componentRef string, attribute *supplychain.LicenseAttribute, licenses *cdx.Licenses) []cdx.Annotation {
+	if attribute == nil || licenses == nil || len(*licenses) != 1 || (*licenses)[0].ExpressionDetails == nil {
+		return nil
+	}
+	details := *(*licenses)[0].ExpressionDetails
+	refs := map[string]string{}
+	var annotations []cdx.Annotation
+	for _, c := range attribute.CopyrightNotices() {
+		ref, ok := refs[c.License]
+		if !ok {
+			for i := range details {
+				if details[i].LicenseIdentifier == c.License {
+					ref = "license:" + componentRef + ":" + c.License
+					details[i].BOMRef = ref
+				}
+			}
+			refs[c.License] = ref
+		}
+		if ref == "" {
+			continue
+		}
+		subjects := []cdx.BOMReference{cdx.BOMReference(ref)}
+		annotations = append(annotations, cdx.Annotation{
+			Subjects: &subjects,
+			Annotator: &cdx.Annotator{Component: &cdx.Component{
+				Type: cdx.ComponentTypeApplication,
+				Name: "Bazel Supply Chain Tools CycloneDX generator",
+			}},
+			Text: "Copyright notice: " + c.Notice,
+		})
+	}
+	return annotations
 }
 
 // expressionDetailsOf returns the text of every license and exception of the
