@@ -1,3 +1,4 @@
+load("//:copyright_notice_failure_test.bzl", "copyright_notice_failure_test")
 load("@package_metadata//licenses/rules:license.bzl", "license")
 load("@package_metadata//licenses/rules:license_conjunction.bzl", "license_conjunction")
 load("@package_metadata//licenses/rules:license_disjunction.bzl", "license_disjunction")
@@ -311,6 +312,12 @@ multiple_attributes_tests(name = "multiple_attributes")
 custom_attribute_test(
     name = "custom_attribute_test",
     golden = "testdata/custom_attribute_metadata.json",
+)
+
+copyright_notice_failure_test(
+    name = "copyright_notice_blank_test",
+    message = "`text` must not have an empty copyright notice",
+    text = ["Copyright © 2026 The authors", "  "],
 )
 
 integrity_failure_test(

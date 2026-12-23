@@ -161,7 +161,7 @@ without insignificant whitespace:
 | Name  | Description | Default Value |
 | :------------- | :------------- | :------------- |
 | <a id="copyright_notice-name"></a>name |  A unique name for this target.   |  none |
-| <a id="copyright_notice-text"></a>text |  Required. One or more copyright notices. UTF-8 encoding.   |  none |
+| <a id="copyright_notice-text"></a>text |  Required. One or more copyright notices, none of them empty. UTF-8 encoding.   |  none |
 | <a id="copyright_notice-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
 | <a id="copyright_notice-visibility"></a>visibility |  The visibility of this target.   |  `None` |
 

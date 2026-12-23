@@ -149,6 +149,9 @@ func (e LicenseExpression) validate() error {
 		if e.Operator != "" || len(e.Operands) != 0 || e.Exception != nil {
 			return fmt.Errorf("invalid license expression: a license cannot also have an operator, operands or an exception")
 		}
+		if e.OrLater && e.Kind.IsCustom() {
+			return fmt.Errorf("invalid license expression: '+' is not allowed after the license reference %q", e.Kind.RefID(false))
+		}
 	case e.Operator == LicenseWith:
 		if len(e.Operands) != 1 || e.Operands[0].Kind == nil || e.Exception == nil {
 			return fmt.Errorf("invalid license expression: WITH needs exactly one license and an exception")
@@ -303,18 +306,14 @@ func (e LicenseExpression) String() string {
 	}
 }
 
-// LeafID returns the SPDX identifier of a leaf. SPDX only allows `+` after a
-// license of the SPDX list, so the "or later" terms of a custom license get a
-// reference of their own.
+// LeafID returns the SPDX identifier of a leaf, followed by `+` for an "or
+// later" term.
 func (e LicenseExpression) LeafID() string {
 	id := e.Kind.RefID(false)
-	switch {
-	case !e.OrLater:
-		return id
-	case e.Kind.IsCustom():
-		return id + "-or-later"
+	if e.OrLater {
+		return id + "+"
 	}
-	return id + "+"
+	return id
 }
 
 // IsSingle returns whether the expression is a single license without any

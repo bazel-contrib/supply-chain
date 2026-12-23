@@ -107,3 +107,18 @@ func TestLicenseAttributeRejectsSameLicenseWithDifferentAttributes(t *testing.T)
 		})
 	}
 }
+
+func TestLicenseAttributeRejectsOrLaterOnCustomLicense(t *testing.T) {
+	for _, kind := range []string{
+		`{"identifier":"LicenseRef-acme","name":"ACME"}`,
+		`{"identifier":"acme","name":"ACME","custom":true}`,
+	} {
+		_, err := LicenseAttributeDescriptor.Parser(strings.NewReader(`{"expression":{"kind":` + kind + `,"or_later":true}}`))
+		if err == nil || !strings.Contains(err.Error(), "'+' is not allowed after the license reference") {
+			t.Fatalf("or_later on %s: error = %v, want '+' rejected", kind, err)
+		}
+	}
+	if _, err := LicenseAttributeDescriptor.Parser(strings.NewReader(`{"expression":{"kind":{"identifier":"GPL-3.0","name":"GPL"},"or_later":true}}`)); err != nil {
+		t.Fatalf("or_later on an SPDX license: %v", err)
+	}
+}

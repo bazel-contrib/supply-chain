@@ -9,6 +9,9 @@ visibility("public")
 KIND = "build.bazel.attribute.copyright_notice"
 
 def _copyright_notice_impl(ctx):
+    for notice in ctx.attr.text:
+        if not notice.strip():
+            fail("`text` must not have an empty copyright notice")
     output = ctx.actions.declare_file("{}.package-attribute.json".format(ctx.attr.name))
     ctx.actions.write(
         output = output,
@@ -98,7 +101,7 @@ def copyright_notice(
 
     Args:
       name: A unique name for this target.
-      text: Required. One or more copyright notices. UTF-8 encoding.
+      text: Required. One or more copyright notices, none of them empty. UTF-8 encoding.
       tags: A list of arbitrary tags to apply to this target.
       visibility: The visibility of this target.
     """
