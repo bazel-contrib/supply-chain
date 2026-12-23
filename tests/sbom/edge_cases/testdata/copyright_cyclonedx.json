@@ -8,10 +8,11 @@
           "type": "application"
         }
       },
+      "bom-ref": "copyright:pkg:generic/copyrighted@1.0.0:MIT:1",
       "subjects": [
         "license:pkg:generic/copyrighted@1.0.0:MIT"
       ],
-      "text": "Copyright notice: Copyright © 2026 The authors of this stuff.",
+      "text": "Copyright © 2026 The authors of this stuff.",
       "timestamp": "1970-01-01T00:00:00Z"
     },
     {
@@ -21,10 +22,11 @@
           "type": "application"
         }
       },
+      "bom-ref": "copyright:pkg:generic/copyrighted@1.0.0:Apache-2.0:1",
       "subjects": [
         "license:pkg:generic/copyrighted@1.0.0:Apache-2.0"
       ],
-      "text": "Copyright notice: Copyright © 2010 C. Cöntributor",
+      "text": "Copyright © 2010 C. Cöntributor",
       "timestamp": "1970-01-01T00:00:00Z"
     }
   ],

@@ -347,18 +347,18 @@ func TestGenerateBOM_MapsLicenseCopyrightNotices(t *testing.T) {
 	if len(details) != 2 || details[0].BOMRef != "license:pkg:generic/dep@1.0:MIT" || details[1].BOMRef != "license:pkg:generic/dep@1.0:Apache-2.0" {
 		t.Fatalf("ExpressionDetails = %#v, want a bom-ref for MIT and Apache-2.0", details)
 	}
-	type note struct{ subject, text string }
+	type note struct{ ref, subject, text string }
 	var got []note
 	for _, a := range *bom.Annotations {
 		if a.Subjects == nil || len(*a.Subjects) != 1 || a.Annotator == nil {
 			t.Fatalf("annotation = %#v, want one subject and an annotator", a)
 		}
-		got = append(got, note{string((*a.Subjects)[0]), a.Text})
+		got = append(got, note{a.BOMRef, string((*a.Subjects)[0]), a.Text})
 	}
 	want := []note{
-		{"license:pkg:generic/dep@1.0:MIT", "Copyright notice: Copyright © 2026 The authors"},
-		{"license:pkg:generic/dep@1.0:Apache-2.0", "Copyright notice: Copyright © 2019 A. Cöntributor"},
-		{"license:pkg:generic/dep@1.0:Apache-2.0", "Copyright notice: Copyright © 2020 B. Cöntributor"},
+		{"copyright:pkg:generic/dep@1.0:MIT:1", "license:pkg:generic/dep@1.0:MIT", "Copyright © 2026 The authors"},
+		{"copyright:pkg:generic/dep@1.0:Apache-2.0:1", "license:pkg:generic/dep@1.0:Apache-2.0", "Copyright © 2019 A. Cöntributor"},
+		{"copyright:pkg:generic/dep@1.0:Apache-2.0:2", "license:pkg:generic/dep@1.0:Apache-2.0", "Copyright © 2020 B. Cöntributor"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("annotations = %#v, want %#v", got, want)

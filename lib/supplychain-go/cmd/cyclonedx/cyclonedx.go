@@ -472,7 +472,8 @@ func licensesOf(attribute *supplychain.LicenseAttribute) (*cdx.Licenses, error) 
 // an expression. CycloneDX has no copyright on a license, and the details of
 // an expression take no properties, so each notice is an annotation of the
 // `expressionDetails` entry of its license, which gets a `bom-ref` for that
-// purpose. The licenses are those of the component `componentRef`, and the
+// purpose. The text of the annotation is the notice, and its own `bom-ref`,
+// `copyright:<component>:<license>:<n>`, tells it from other annotations. The licenses are those of the component `componentRef`, and the
 // notices of a single license are properties of its license object instead.
 // The timestamp of the annotations is set by the caller.
 func annotateLicenseCopyrights(componentRef string, attribute *supplychain.LicenseAttribute, licenses *cdx.Licenses) []cdx.Annotation {
@@ -481,6 +482,7 @@ func annotateLicenseCopyrights(componentRef string, attribute *supplychain.Licen
 	}
 	details := *(*licenses)[0].ExpressionDetails
 	refs := map[string]string{}
+	counts := map[string]int{}
 	var annotations []cdx.Annotation
 	for _, c := range attribute.CopyrightNotices() {
 		ref, ok := refs[c.License]
@@ -496,14 +498,18 @@ func annotateLicenseCopyrights(componentRef string, attribute *supplychain.Licen
 		if ref == "" {
 			continue
 		}
+		counts[c.License]++
 		subjects := []cdx.BOMReference{cdx.BOMReference(ref)}
 		annotations = append(annotations, cdx.Annotation{
+			// The annotation has no type, so its `bom-ref` marks it as the
+			// n-th copyright notice of a license of the component.
+			BOMRef:   fmt.Sprintf("copyright:%s:%s:%d", componentRef, c.License, counts[c.License]),
 			Subjects: &subjects,
 			Annotator: &cdx.Annotator{Component: &cdx.Component{
 				Type: cdx.ComponentTypeApplication,
 				Name: "Bazel Supply Chain Tools CycloneDX generator",
 			}},
-			Text: "Copyright notice: " + c.Notice,
+			Text: c.Notice,
 		})
 	}
 	return annotations
