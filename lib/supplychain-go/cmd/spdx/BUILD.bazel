@@ -33,6 +33,7 @@ go_test(
     name = "spdx_test",
     srcs = [
         "ancestor_test.go",
+        "license_3_0_1_test.go",
         "main_test.go",
         "patch_test.go",
         "spdx_3_0_1_test.go",

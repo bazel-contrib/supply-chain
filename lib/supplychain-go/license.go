@@ -370,12 +370,19 @@ type LicenseCopyright struct {
 }
 
 // CopyrightNotices returns the copyright notices declared on the licenses of
-// the expression, in order of appearance.
+// the expression, in order of appearance and without duplicates.
 func (a *LicenseAttribute) CopyrightNotices() []LicenseCopyright {
 	var notices []LicenseCopyright
+	seen := map[LicenseCopyright]bool{}
 	for _, kind := range a.Expression.Kinds() {
 		for _, notice := range kind.Copyright {
-			notices = append(notices, LicenseCopyright{License: kind.RefID(false), Notice: notice})
+			c := LicenseCopyright{License: kind.RefID(false), Notice: notice}
+			// `acme` and `LicenseRef-acme` are one license: a notice
+			// they share is reported once.
+			if !seen[c] {
+				seen[c] = true
+				notices = append(notices, c)
+			}
 		}
 	}
 	return notices

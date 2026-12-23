@@ -146,3 +146,14 @@ func TestLicenseKindsKeepsExceptionAndLicenseOfOneIdentifier(t *testing.T) {
 		t.Fatalf("Kinds() = %#v, want the license then the exception", kinds)
 	}
 }
+
+func TestLicenseCopyrightNoticesWithoutDuplicates(t *testing.T) {
+	a, err := LicenseAttributeDescriptor.Parser(strings.NewReader(`{"expression":{"operator":"AND","operands":[{"kind":{"identifier":"acme","name":"ACME","custom":true,"copyright":["A","B"]}},{"kind":{"identifier":"LicenseRef-acme","name":"ACME","copyright":["A","B"]}}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []LicenseCopyright{{"LicenseRef-acme", "A"}, {"LicenseRef-acme", "B"}}
+	if got := a.CopyrightNotices(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("CopyrightNotices() = %#v, want %#v", got, want)
+	}
+}
