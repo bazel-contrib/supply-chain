@@ -32,11 +32,12 @@ type licenseKey struct {
 	exception bool
 }
 
-// declaredLicenses creates the license elements of the packages and the
-// hasDeclaredLicense relationships to them. Relationship ids start at
-// firstRelationship. It also returns, by package, the element of each license
-// that has copyright notices, by the identifier it has in the expression.
-func declaredLicenses(packages []*spdx.Package, licenseOf map[*spdx.Package]*supplychain.LicenseAttribute, firstRelationship int) ([]spdx.AnyElement, []*spdx.Relationship, map[*spdx.Package]map[string]spdx.AnyElement, error) {
+// packageLicenses creates the license elements of the packages and the
+// hasDeclaredLicense and hasConcludedLicense relationships to them.
+// Relationship ids start at firstRelationship. It also returns, by license
+// attribute, the element of each license that has copyright notices, by the
+// identifier it has in the expression.
+func packageLicenses(packages []*spdx.Package, declared, concluded map[*spdx.Package]*supplychain.LicenseAttribute, firstRelationship int) ([]spdx.AnyElement, []*spdx.Relationship, map[*supplychain.LicenseAttribute]map[string]spdx.AnyElement, error) {
 	c := &licenseCollector{
 		byKey:    make(map[licenseKey]spdx.AnyElement),
 		variants: make(map[string]int),
@@ -46,43 +47,53 @@ func declaredLicenses(packages []*spdx.Package, licenseOf map[*spdx.Package]*sup
 	// A variant must not take the id that a package declares for its own
 	// license, whichever package comes first.
 	for _, pkg := range packages {
-		if attribute, ok := licenseOf[pkg]; ok {
-			for _, kind := range attribute.Root().Kinds() {
-				c.taken[kind.RefID(false)] = true
-				c.taken[kind.RefID(true)] = true
+		for _, attributes := range []map[*spdx.Package]*supplychain.LicenseAttribute{declared, concluded} {
+			if attribute, ok := attributes[pkg]; ok {
+				for _, kind := range attribute.Root().Kinds() {
+					c.taken[kind.RefID(false)] = true
+					c.taken[kind.RefID(true)] = true
+				}
 			}
 		}
 	}
 	var relationships []*spdx.Relationship
-	noticed := make(map[*spdx.Package]map[string]spdx.AnyElement)
+	noticed := make(map[*supplychain.LicenseAttribute]map[string]spdx.AnyElement)
 	for _, pkg := range packages {
-		attribute, ok := licenseOf[pkg]
-		if !ok {
-			continue
-		}
-		root := attribute.Root()
-		text, err := attribute.Texts()
-		if err != nil {
-			return nil, nil, nil, fmt.Errorf("reading the license text of %s: %w", pkg.Name, err)
-		}
-		node, err := c.node(root, text)
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		relationships = append(relationships, &spdx.Relationship{
-			ID:   fmt.Sprintf("rel-%d", firstRelationship+len(relationships)),
-			From: pkg,
-			To:   spdx.ElementList{node},
-			Type: spdx.RelationshipType_HasDeclaredLicense,
-		})
-		for _, kind := range root.Kinds() {
-			if len(kind.Copyright) == 0 {
+		for _, kind := range []struct {
+			attributes map[*spdx.Package]*supplychain.LicenseAttribute
+			relation   spdx.RelationshipType
+		}{
+			{declared, spdx.RelationshipType_HasDeclaredLicense},
+			{concluded, spdx.RelationshipType_HasConcludedLicense},
+		} {
+			attribute, ok := kind.attributes[pkg]
+			if !ok {
 				continue
 			}
-			if noticed[pkg] == nil {
-				noticed[pkg] = make(map[string]spdx.AnyElement)
+			root := attribute.Root()
+			text, err := attribute.Texts()
+			if err != nil {
+				return nil, nil, nil, fmt.Errorf("reading the license text of %s: %w", pkg.Name, err)
 			}
-			noticed[pkg][kind.RefID(false)] = c.license(kind, text[kind.Identifier])
+			node, err := c.node(root, text)
+			if err != nil {
+				return nil, nil, nil, err
+			}
+			relationships = append(relationships, &spdx.Relationship{
+				ID:   fmt.Sprintf("rel-%d", firstRelationship+len(relationships)),
+				From: pkg,
+				To:   spdx.ElementList{node},
+				Type: kind.relation,
+			})
+			for _, licenseKind := range root.Kinds() {
+				if len(licenseKind.Copyright) == 0 {
+					continue
+				}
+				if noticed[attribute] == nil {
+					noticed[attribute] = make(map[string]spdx.AnyElement)
+				}
+				noticed[attribute][licenseKind.RefID(false)] = c.license(licenseKind, text[licenseKind.Identifier])
+			}
 		}
 	}
 	return c.elements, relationships, noticed, nil

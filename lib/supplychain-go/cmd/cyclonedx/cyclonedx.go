@@ -142,6 +142,13 @@ func WithoutPatchFiles() Option {
 	return func(o *options) { o.omitPatchFiles = true }
 }
 
+// GenerateBOM generates the CycloneDX BOM.
+//
+// Without a concluded license for a component, its declared license is
+// reported as the component's `licenses`. With one, the concluded license is
+// the component's `licenses` and the declared license moves to
+// `evidence.licenses`, as described by
+// https://cyclonedx.org/use-cases/open-source-licensing/.
 func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, opts ...Option) (*cdx.BOM, error) {
 	var config options
 	for _, opt := range opts {
@@ -204,11 +211,33 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 		if err != nil {
 			return cdx.Component{}, nil, fmt.Errorf("error reading license of %s: %w", node.Label, err)
 		}
-		component.Licenses, err = licensesOf(licenseAttribute)
-		if err != nil {
-			return cdx.Component{}, nil, fmt.Errorf("error reading the license texts of %s: %w", node.Label, err)
+		// The license that the component reports: its concluded license if it
+		// has one, its declared license otherwise.
+		reportedLicense := licenseAttribute
+		if node.ConcludedLicenseFile != "" {
+			override, err := sbom.ReadLicenseAttribute(node.ConcludedLicenseFile)
+			if err != nil {
+				return cdx.Component{}, nil, fmt.Errorf("error reading concluded license of %s: %w", node.Label, err)
+			}
+			reportedLicense = override
+			component.Licenses, err = licensesOf(override, cdx.LicenseAcknowledgementConcluded)
+			if err != nil {
+				return cdx.Component{}, nil, fmt.Errorf("error reading the concluded license texts of %s: %w", node.Label, err)
+			}
+			declared, err := licensesOf(licenseAttribute, cdx.LicenseAcknowledgementDeclared)
+			if err != nil {
+				return cdx.Component{}, nil, fmt.Errorf("error reading the license texts of %s: %w", node.Label, err)
+			}
+			if declared != nil {
+				component.Evidence = &cdx.Evidence{Licenses: declared}
+			}
+		} else {
+			component.Licenses, err = licensesOf(licenseAttribute, "")
+			if err != nil {
+				return cdx.Component{}, nil, fmt.Errorf("error reading the license texts of %s: %w", node.Label, err)
+			}
 		}
-		componentAnnotations := annotateLicenseCopyrights(bomRef, licenseAttribute, component.Licenses)
+		componentAnnotations := annotateLicenseCopyrights(bomRef, reportedLicense, component.Licenses)
 
 		integrity, err := supplychain.GetIntegrityAttribute(pkgMetadata)
 		if err != nil {
@@ -264,7 +293,7 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 		if err != nil {
 			return cdx.Component{}, nil, fmt.Errorf("error reading copyright notice of %s: %w", node.Label, err)
 		}
-		component.Copyright = supplychain.AggregateCopyrightText(copyrightAttribute, licenseAttribute)
+		component.Copyright = supplychain.AggregateCopyrightText(copyrightAttribute, reportedLicense)
 		if copyrightAttribute != nil {
 			// The `copyright` is a single string: the notices are also
 			// properties, one each, so that they stay separate.
@@ -429,7 +458,10 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 // of its own gets the file of the whole attribute, but only when another
 // identifier has a file of its own: a lone file of the attribute is a
 // description of the package, not of one identifier.
-func licensesOf(attribute *supplychain.LicenseAttribute) (*cdx.Licenses, error) {
+//
+// The acknowledgement, when set, only applies to licenses: the CycloneDX
+// library has no acknowledgement on expressions.
+func licensesOf(attribute *supplychain.LicenseAttribute, acknowledgement cdx.LicenseAcknowledgement) (*cdx.Licenses, error) {
 	if attribute == nil {
 		return nil, nil
 	}
@@ -447,9 +479,9 @@ func licensesOf(attribute *supplychain.LicenseAttribute) (*cdx.Licenses, error) 
 		return &cdx.Licenses{choice}, nil
 	}
 	kind := root.Kind
-	license := cdx.License{ID: kind.Identifier}
+	license := cdx.License{ID: kind.Identifier, Acknowledgement: acknowledgement}
 	if kind.IsCustom() {
-		license = cdx.License{Name: kind.Name}
+		license = cdx.License{Name: kind.Name, Acknowledgement: acknowledgement}
 		if license.Name == "" {
 			license.Name = kind.Identifier
 		}

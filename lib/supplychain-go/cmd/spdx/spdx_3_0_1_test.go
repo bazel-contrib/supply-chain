@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -260,4 +261,69 @@ func TestGenerateDocument301_AnnotatesLicenseCopyrightNotices(t *testing.T) {
 	if !reflect.DeepEqual(related, wantRelated) {
 		t.Fatalf("annotation relationships = %q, want %q", related, wantRelated)
 	}
+}
+
+func TestGenerateDocument_ConcludedLicenses(t *testing.T) {
+	dir := t.TempDir()
+	overridden := writeLicensedPackage(t, dir, "dual", `{"expression":{"operator":"OR","operands":[{"kind":{"identifier":"LicenseRef-acme","name":"ACME License"}},{"kind":{"identifier":"MIT","name":"MIT License"}}]},"label":"//x:license"}`)
+	concludedPath := filepath.Join(dir, "concluded.license.json")
+	if err := os.WriteFile(concludedPath, []byte(`{"expression":{"kind":{"identifier":"MIT","name":"MIT License"}},"label":"//legal"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	overridden.ConcludedLicenseFile = concludedPath
+	plain := writeLicensedPackage(t, dir, "plain", `{"expression":{"kind":{"identifier":"MIT","name":"MIT License"}},"label":"//x:license"}`)
+
+	doc, err := GenerateDocument301(sbom.GraphConfig{}, sbom.Classifications{
+		Dependencies: sbom.DependencyNodes{Direct: []sbom.NodeConfig{overridden, plain}},
+	}, time.Unix(0, 0).UTC())
+	if err != nil {
+		t.Fatalf("GenerateDocument301() error = %v", err)
+	}
+
+	got := map[string]string{}
+	for _, relationship := range relationshipsOf(doc) {
+		switch relationship.Type {
+		case spdx.RelationshipType_HasDeclaredLicense:
+			got[relationship.From.(*spdx.Package).Name+" declared"] = fmt.Sprintf("%T", relationship.To[0])
+		case spdx.RelationshipType_HasConcludedLicense:
+			got[relationship.From.(*spdx.Package).Name+" concluded"] = fmt.Sprintf("%T", relationship.To[0])
+		}
+	}
+	// The declared license is kept; only the overridden package has a conclusion.
+	want := map[string]string{
+		"dual declared":  "*v3_0.DisjunctiveLicenseSet",
+		"dual concluded": "*v3_0.ListedLicense",
+		"plain declared": "*v3_0.ListedLicense",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("license relationships = %v, want %v", got, want)
+	}
+}
+
+func relationshipsOf(doc *spdx.Document) []*spdx.Relationship {
+	var relationships []*spdx.Relationship
+	for _, element := range sbomOf(doc).Elements {
+		if relationship, ok := element.(*spdx.Relationship); ok {
+			relationships = append(relationships, relationship)
+		}
+	}
+	return relationships
+}
+
+func writeLicensedPackage(t *testing.T, dir, name, licenseJSON string) sbom.NodeConfig {
+	t.Helper()
+	licensePath := filepath.Join(dir, name+".license.json")
+	if err := os.WriteFile(licensePath, []byte(licenseJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, name+".metadata.json")
+	content := fmt.Sprintf(`{"label": "//fixture:%s", "purl": "pkg:generic/%s@1.0.0", "attributes": {"build.bazel.attribute.license": %q}}`, name, name, licensePath)
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return sbom.NodeConfig{Label: "//" + name, MetadataFile: path}
+}
+
+func sbomOf(doc *spdx.Document) *spdx.SBOM {
+	return doc.RootElements[0].(*spdx.SBOM)
 }

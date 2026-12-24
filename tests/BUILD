@@ -15,6 +15,7 @@ load("//:license_json_test.bzl", "license_json_test")
 load("//:license_kind_test.bzl", "license_kind_test")
 load("//:multiple_attributes_test.bzl", "multiple_attributes_tests")
 load("//:purl_test.bzl", "purl_bazel_registry_test")
+load("//:sbom_concluded_licenses_test.bzl", "sbom_concluded_licenses_failure_test")
 load("//:spdx_alias_test.bzl", "spdx_alias_test")
 
 package_metadata(
@@ -585,4 +586,16 @@ license_json_test(
     name = "license_json_nested_group_text_test",
     expected = "testdata/nested_text_parent.license.json",
     license = ":nested_text_parent",
+)
+
+sbom_concluded_licenses_failure_test(
+    name = "sbom_concluded_licenses_not_a_purl_test",
+    message = "'acme/lib@1.0.0' in `concluded_licenses` is not a valid key",
+    purl = "acme/lib@1.0.0",
+)
+
+sbom_concluded_licenses_failure_test(
+    name = "sbom_concluded_licenses_subpath_test",
+    message = "'pkg:maven/org.acme/lib@1.0.0#sub' in `concluded_licenses` is not a valid key",
+    purl = "pkg:maven/org.acme/lib@1.0.0#sub",
 )

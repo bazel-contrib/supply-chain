@@ -4,21 +4,36 @@
   "components": [
     {
       "bom-ref": "pkg:bazel/acme_plugin@0.4.1",
+      "evidence": {
+        "licenses": [
+          {
+            "expression": "Apache-2.0 WITH LLVM-exception OR LicenseRef-acme-commercial WITH AdditionRef-acme-linking",
+            "expressionDetails": [
+              {
+                "licenseIdentifier": "Apache-2.0"
+              },
+              {
+                "licenseIdentifier": "LLVM-exception"
+              },
+              {
+                "licenseIdentifier": "LicenseRef-acme-commercial"
+              },
+              {
+                "licenseIdentifier": "AdditionRef-acme-linking"
+              }
+            ]
+          }
+        ]
+      },
       "licenses": [
         {
-          "expression": "Apache-2.0 WITH LLVM-exception OR LicenseRef-acme-commercial WITH AdditionRef-acme-linking",
+          "expression": "Apache-2.0 WITH LLVM-exception",
           "expressionDetails": [
             {
               "licenseIdentifier": "Apache-2.0"
             },
             {
               "licenseIdentifier": "LLVM-exception"
-            },
-            {
-              "licenseIdentifier": "LicenseRef-acme-commercial"
-            },
-            {
-              "licenseIdentifier": "AdditionRef-acme-linking"
             }
           ]
         }
@@ -73,17 +88,27 @@
     },
     {
       "bom-ref": "pkg:bazel/dual_licensed@1.0.219",
+      "evidence": {
+        "licenses": [
+          {
+            "expression": "Apache-2.0 OR MIT",
+            "expressionDetails": [
+              {
+                "licenseIdentifier": "Apache-2.0"
+              },
+              {
+                "licenseIdentifier": "MIT"
+              }
+            ]
+          }
+        ]
+      },
       "licenses": [
         {
-          "expression": "Apache-2.0 OR MIT",
-          "expressionDetails": [
-            {
-              "licenseIdentifier": "Apache-2.0"
-            },
-            {
-              "licenseIdentifier": "MIT"
-            }
-          ]
+          "license": {
+            "acknowledgement": "concluded",
+            "id": "MIT"
+          }
         }
       ],
       "name": "dual_licensed",
@@ -149,15 +174,30 @@
     },
     {
       "bom-ref": "pkg:bazel/legacy_gpl@0.9.0",
+      "evidence": {
+        "licenses": [
+          {
+            "expression": "GPL-2.0+ OR GPL-2.0-with-classpath-exception",
+            "expressionDetails": [
+              {
+                "licenseIdentifier": "GPL-2.0+"
+              },
+              {
+                "licenseIdentifier": "GPL-2.0-with-classpath-exception"
+              }
+            ]
+          }
+        ]
+      },
       "licenses": [
         {
-          "expression": "GPL-2.0+ OR GPL-2.0-with-classpath-exception",
+          "expression": "GPL-2.0-only WITH Classpath-exception-2.0",
           "expressionDetails": [
             {
-              "licenseIdentifier": "GPL-2.0+"
+              "licenseIdentifier": "GPL-2.0-only"
             },
             {
-              "licenseIdentifier": "GPL-2.0-with-classpath-exception"
+              "licenseIdentifier": "Classpath-exception-2.0"
             }
           ]
         }
