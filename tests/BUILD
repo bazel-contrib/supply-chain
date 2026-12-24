@@ -1,3 +1,4 @@
+load("//:copyright_notice_failure_test.bzl", "copyright_notice_failure_test")
 load("@package_metadata//licenses/rules:license.bzl", "license")
 load("@package_metadata//licenses/rules:license_conjunction.bzl", "license_conjunction")
 load("@package_metadata//licenses/rules:license_disjunction.bzl", "license_disjunction")
@@ -129,6 +130,36 @@ license_json_test(
     license = ":texts_license",
 )
 
+license(
+    name = "copyright_notices_license",
+    copyright_notices = {
+        "MIT": ["Copyright © 2026 The authors"],
+        "apache-2.0": [
+            "Copyright © 2019 A. Cöntributor",
+            "Copyright © 2020 B. Cöntributor",
+        ],
+    },
+    expression = "MIT OR Apache-2.0 WITH LLVM-exception",
+)
+
+license_json_test(
+    name = "license_json_copyright_notices_test",
+    expected = "testdata/copyright_notices.license.json",
+    license = ":copyright_notices_license",
+)
+
+license(
+    name = "copyright_notices_single_license",
+    copyright_notices = ["Copyright © 2026 The authors"],
+    kind = "@package_metadata//licenses/spdx:MIT",
+)
+
+license_json_test(
+    name = "license_json_copyright_notices_single_test",
+    expected = "testdata/copyright_notices_single.license.json",
+    license = ":copyright_notices_single_license",
+)
+
 license_expression_parsing_tests(
     name = "license_expression_parsing_tests",
     kinds = [
@@ -250,6 +281,13 @@ license_expression_failure_test(
 )
 
 license_expression_failure_test(
+    name = "license_kind_custom_or_later_test",
+    kind = ":acme_kind",
+    message = "'+' is not allowed after the license reference 'LicenseRef-acme'",
+    or_later = True,
+)
+
+license_expression_failure_test(
     name = "license_kind_addition_ref_identifier_test",
     kind = ":addition_ref_kind",
     message = "invalid license identifier 'AdditionRef-acme-exception'*license_exception",
@@ -274,6 +312,12 @@ multiple_attributes_tests(name = "multiple_attributes")
 custom_attribute_test(
     name = "custom_attribute_test",
     golden = "testdata/custom_attribute_metadata.json",
+)
+
+copyright_notice_failure_test(
+    name = "copyright_notice_blank_test",
+    message = "`text` must not have an empty copyright notice",
+    text = ["Copyright © 2026 The authors", "  "],
 )
 
 integrity_failure_test(

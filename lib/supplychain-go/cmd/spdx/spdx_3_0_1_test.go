@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -177,4 +178,86 @@ func writeAgentMetadata301(t *testing.T, dir string, agents map[string]string) s
 		t.Fatal(err)
 	}
 	return path
+}
+
+func TestGenerateDocument301_MapsCopyrightNotice(t *testing.T) {
+	dir := t.TempDir()
+	metadata := writeAgentMetadata301(t, dir, map[string]string{
+		"build.bazel.attribute.copyright_notice": `["Copyright © 2026 The authors","Copyright © 1999 A. Cöntributor"]`,
+	})
+	doc := generateAgentDocument301(t, metadata)
+	pkg := agentPackage301(t, doc)
+	if want := "Copyright © 2026 The authors\nCopyright © 1999 A. Cöntributor"; pkg.CopyrightText != want {
+		t.Fatalf("CopyrightText = %q, want %q", pkg.CopyrightText, want)
+	}
+	var got []string
+	for _, element := range doc.RootElements[0].(*spdx.SBOM).Elements {
+		if a, ok := element.(*spdx.Annotation); ok {
+			got = append(got, a.ID+" "+a.Statement)
+		}
+	}
+	want := []string{
+		"copyright-dep-0-1 Copyright © 2026 The authors",
+		"copyright-dep-0-2 Copyright © 1999 A. Cöntributor",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("annotations = %q, want %q", got, want)
+	}
+}
+
+func TestGenerateDocument301_AbsentCopyrightNoticeIsOmitted(t *testing.T) {
+	dir := t.TempDir()
+	pkg := agentPackage301(t, generateAgentDocument301(t, writeAgentMetadata301(t, dir, nil)))
+	if pkg.CopyrightText != "" {
+		t.Fatalf("CopyrightText = %q, want empty", pkg.CopyrightText)
+	}
+}
+
+func TestGenerateDocument301_AnnotatesLicenseCopyrightNotices(t *testing.T) {
+	metadata := writeAgentMetadata301(t, t.TempDir(), map[string]string{
+		"build.bazel.attribute.license": `{"label":"//:l","expression":{"operator":"OR","operands":[{"kind":{"identifier":"MIT","name":"MIT License","copyright":["Copyright © 2026 The authors"]}},{"kind":{"identifier":"Apache-2.0","name":"Apache License 2.0","copyright":["Copyright © 2019 A. Cöntributor","Copyright © 2020 B. Cöntributor"]}}]}}`,
+	})
+	doc := generateAgentDocument301(t, metadata)
+	pkg := agentPackage301(t, doc)
+	if want := "Copyright © 2026 The authors\nCopyright © 2019 A. Cöntributor\nCopyright © 2020 B. Cöntributor"; pkg.CopyrightText != want {
+		t.Fatalf("CopyrightText = %q, want the aggregate of the license notices %q", pkg.CopyrightText, want)
+	}
+	var got []string
+	for _, element := range doc.RootElements[0].(*spdx.SBOM).Elements {
+		if a, ok := element.(*spdx.Annotation); ok {
+			if a.Subject != spdx.AnyElement(pkg) || a.Type != spdx.AnnotationType_Other {
+				t.Fatalf("annotation = %#v, want an annotation of the package", a)
+			}
+			got = append(got, a.ID+" "+a.Statement)
+		}
+	}
+	want := []string{
+		"copyright-dep-0-MIT-1 Copyright © 2026 The authors",
+		"copyright-dep-0-Apache-2.0-1 Copyright © 2019 A. Cöntributor",
+		"copyright-dep-0-Apache-2.0-2 Copyright © 2020 B. Cöntributor",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("annotations = %q, want %q", got, want)
+	}
+	// Each license notice is related to the element of its license.
+	related := map[string]string{}
+	for _, element := range doc.RootElements[0].(*spdx.SBOM).Elements {
+		r, ok := element.(*spdx.Relationship)
+		if !ok || r.Type != spdx.RelationshipType_Other {
+			continue
+		}
+		a, ok := r.From.(*spdx.Annotation)
+		if !ok || len(r.To) != 1 {
+			t.Fatalf("relationship = %#v, want from an annotation to one element", r)
+		}
+		related[a.ID] = r.To[0].GetID()
+	}
+	wantRelated := map[string]string{
+		"copyright-dep-0-MIT-1":        "https://spdx.org/licenses/MIT",
+		"copyright-dep-0-Apache-2.0-1": "https://spdx.org/licenses/Apache-2.0",
+		"copyright-dep-0-Apache-2.0-2": "https://spdx.org/licenses/Apache-2.0",
+	}
+	if !reflect.DeepEqual(related, wantRelated) {
+		t.Fatalf("annotation relationships = %q, want %q", related, wantRelated)
+	}
 }

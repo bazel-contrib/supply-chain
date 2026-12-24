@@ -1,10 +1,12 @@
 package supplychain
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -41,6 +43,9 @@ var LicenseAttributeDescriptor = PackageAttributeDescriptor[LicenseAttribute]{
 				return nil, err
 			}
 		}
+		if err := a.Expression.checkConsistent(a.Text); err != nil {
+			return nil, err
+		}
 		return &a, nil
 	},
 }
@@ -65,6 +70,9 @@ type LicenseKind struct {
 	// Text is the path of the license file of this identifier, set by the
 	// rule when the identifier has an entry in `texts`.
 	Text string `json:"text,omitempty"`
+	// Copyright holds the copyright notices that apply to this license of the
+	// package, set by the rule from `copyright_notices`.
+	Copyright []string `json:"copyright,omitempty"`
 }
 
 // IsCustom returns whether the kind is not part of the SPDX license list.
@@ -88,6 +96,11 @@ func (k LicenseKind) RefID(exception bool) string {
 // validate checks that custom identifiers only use the characters of an SPDX
 // idstring (letters, digits, `.` and `-`) after their optional prefix.
 func (k LicenseKind) validate() error {
+	for _, notice := range k.Copyright {
+		if strings.TrimSpace(notice) == "" {
+			return fmt.Errorf("invalid copyright notice of license %q: notices must not be empty", k.Identifier)
+		}
+	}
 	if !k.IsCustom() {
 		return nil
 	}
@@ -136,6 +149,9 @@ func (e LicenseExpression) validate() error {
 		if e.Operator != "" || len(e.Operands) != 0 || e.Exception != nil {
 			return fmt.Errorf("invalid license expression: a license cannot also have an operator, operands or an exception")
 		}
+		if e.OrLater && e.Kind.IsCustom() {
+			return fmt.Errorf("invalid license expression: '+' is not allowed after the license reference %q", e.Kind.RefID(false))
+		}
 	case e.Operator == LicenseWith:
 		if len(e.Operands) != 1 || e.Operands[0].Kind == nil || e.Exception == nil {
 			return fmt.Errorf("invalid license expression: WITH needs exactly one license and an exception")
@@ -153,6 +169,86 @@ func (e LicenseExpression) validate() error {
 		}
 	}
 	return nil
+}
+
+// checkConsistent fails if the expression uses one license, or one exception,
+// more than once with different attributes: another name, other copyright
+// notices, or a license file of another content. A license without a file of its own
+// has the license file of the attribute, `fallback`. What is reported for an
+// identifier would depend on which occurrence is read first.
+func (e LicenseExpression) checkConsistent(fallback string) error {
+	type key struct {
+		id        string
+		exception bool
+	}
+	seen := map[key]LicenseKind{}
+	var err error
+	check := func(kind LicenseKind, exception bool) {
+		if err != nil {
+			return
+		}
+		k := key{kind.RefID(exception), exception}
+		first, ok := seen[k]
+		if !ok {
+			seen[k] = kind
+			return
+		}
+		if why := differences(first, kind, fallback); why != "" {
+			err = fmt.Errorf("invalid license expression: %q is used more than once with different %s", k.id, why)
+		}
+	}
+	var walk func(LicenseExpression)
+	walk = func(n LicenseExpression) {
+		if n.Kind != nil {
+			check(*n.Kind, false)
+		}
+		for _, o := range n.Operands {
+			walk(o)
+		}
+		if n.Exception != nil {
+			check(*n.Exception, true)
+		}
+	}
+	walk(e)
+	return err
+}
+
+// differences names what differs between two uses of the same identifier, or
+// returns the empty string if they are the same.
+func differences(a, b LicenseKind, fallback string) string {
+	switch {
+	case a.Name != b.Name:
+		return "names"
+	case !slices.Equal(a.Copyright, b.Copyright):
+		return "copyright notices"
+	case !sameFile(effectiveText(a, fallback), effectiveText(b, fallback)):
+		return "license files"
+	}
+	return ""
+}
+
+// effectiveText is the license file of the kind: its own, or else the license
+// file of the attribute, as `Texts` resolves it.
+func effectiveText(k LicenseKind, fallback string) string {
+	if k.Text != "" {
+		return k.Text
+	}
+	return fallback
+}
+
+// sameFile returns whether two license file paths hold the same content. Two
+// paths are the same file when they are equal; otherwise their content is
+// compared, and a file that cannot be read is a different one.
+func sameFile(a, b string) bool {
+	if a == b {
+		return true
+	}
+	if a == "" || b == "" {
+		return false
+	}
+	contentA, errA := os.ReadFile(a)
+	contentB, errB := os.ReadFile(b)
+	return errA == nil && errB == nil && bytes.Equal(contentA, contentB)
 }
 
 // LicenseAttribute is the license attribute of a package. Its Expression is
@@ -220,18 +316,14 @@ func (e LicenseExpression) String() string {
 	}
 }
 
-// LeafID returns the SPDX identifier of a leaf. SPDX only allows `+` after a
-// license of the SPDX list, so the "or later" terms of a custom license get a
-// reference of their own.
+// LeafID returns the SPDX identifier of a leaf, followed by `+` for an "or
+// later" term.
 func (e LicenseExpression) LeafID() string {
 	id := e.Kind.RefID(false)
-	switch {
-	case !e.OrLater:
-		return id
-	case e.Kind.IsCustom():
-		return id + "-or-later"
+	if e.OrLater {
+		return id + "+"
 	}
-	return id + "+"
+	return id
 }
 
 // IsSingle returns whether the expression is a single license without any
@@ -243,22 +335,55 @@ func (e LicenseExpression) IsSingle() bool {
 // Kinds returns all license kinds and exceptions referenced by the
 // expression, in order of appearance and without duplicates.
 func (e LicenseExpression) Kinds() []LicenseKind {
+	type key struct {
+		id        string
+		exception bool
+	}
 	var kinds []LicenseKind
-	seen := map[string]bool{}
+	seen := map[key]bool{}
 	var walk func(LicenseExpression)
 	walk = func(n LicenseExpression) {
-		if n.Kind != nil && !seen[n.Kind.Identifier] {
-			seen[n.Kind.Identifier] = true
+		if n.Kind != nil && !seen[key{n.Kind.Identifier, false}] {
+			seen[key{n.Kind.Identifier, false}] = true
 			kinds = append(kinds, *n.Kind)
 		}
 		for _, o := range n.Operands {
 			walk(o)
 		}
-		if n.Exception != nil && !seen[n.Exception.Identifier] {
-			seen[n.Exception.Identifier] = true
+		if n.Exception != nil && !seen[key{n.Exception.Identifier, true}] {
+			seen[key{n.Exception.Identifier, true}] = true
 			kinds = append(kinds, *n.Exception)
 		}
 	}
 	walk(e)
 	return kinds
+}
+
+// LicenseCopyright is a copyright notice that applies to one license of a
+// package.
+type LicenseCopyright struct {
+	// License is the identifier of the license as written in the SPDX
+	// expression of the package, e.g. `MIT` or `LicenseRef-acme`.
+	License string
+	// Notice is the copyright notice.
+	Notice string
+}
+
+// CopyrightNotices returns the copyright notices declared on the licenses of
+// the expression, in order of appearance and without duplicates.
+func (a *LicenseAttribute) CopyrightNotices() []LicenseCopyright {
+	var notices []LicenseCopyright
+	seen := map[LicenseCopyright]bool{}
+	for _, kind := range a.Expression.Kinds() {
+		for _, notice := range kind.Copyright {
+			c := LicenseCopyright{License: kind.RefID(false), Notice: notice}
+			// `acme` and `LicenseRef-acme` are one license: a notice
+			// they share is reported once.
+			if !seen[c] {
+				seen[c] = true
+				notices = append(notices, c)
+			}
+		}
+	}
+	return notices
 }

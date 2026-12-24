@@ -1,0 +1,68 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "pkg:generic/overlap@1.0.0",
+      "copyright": "Copyright © 2026 The authors of this stuff.\nCopyright © 1999 A. Cöntributor",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT",
+            "properties": [
+              {
+                "name": "bazel:copyright",
+                "value": "Copyright © 1999 A. Cöntributor"
+              }
+            ]
+          }
+        }
+      ],
+      "name": "overlap",
+      "properties": [
+        {
+          "name": "bazel:copyright",
+          "value": "Copyright © 2026 The authors of this stuff."
+        },
+        {
+          "name": "bazel:copyright",
+          "value": "Copyright © 1999 A. Cöntributor"
+        }
+      ],
+      "purl": "pkg:generic/overlap@1.0.0",
+      "type": "library",
+      "version": "1.0.0"
+    }
+  ],
+  "dependencies": [
+    {
+      "dependsOn": [
+        "pkg:generic/overlap@1.0.0"
+      ],
+      "ref": "pkg:generic/app@1.0.0"
+    },
+    {
+      "ref": "pkg:generic/overlap@1.0.0"
+    }
+  ],
+  "metadata": {
+    "component": {
+      "bom-ref": "pkg:generic/app@1.0.0",
+      "name": "app",
+      "purl": "pkg:generic/app@1.0.0",
+      "type": "library",
+      "version": "1.0.0"
+    },
+    "timestamp": "1970-01-01T00:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "name": "Bazel Supply Chain Tools CycloneDX generator",
+          "type": "application"
+        }
+      ]
+    }
+  },
+  "specVersion": "1.7",
+  "version": 1
+}

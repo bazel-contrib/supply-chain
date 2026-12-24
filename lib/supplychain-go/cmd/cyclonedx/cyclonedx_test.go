@@ -273,3 +273,181 @@ func TestHashesOf(t *testing.T) {
 		t.Error("hashesOf(malformed) succeeded, want an error")
 	}
 }
+
+func TestGenerateBOM_MapsCopyrightNotice(t *testing.T) {
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		name       string
+		attributes map[string]string
+		want       string
+	}{
+		{"declared", map[string]string{
+			"build.bazel.attribute.copyright_notice": `["Copyright © 2026 The authors","Copyright © 1999 A. Cöntributor"]`,
+		}, "Copyright © 2026 The authors\nCopyright © 1999 A. Cöntributor"},
+		{"absent", nil, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			metadata := writeAgentMetadata(t, dir, tc.attributes)
+			bom, err := GenerateBOM(
+				sbom.GraphConfig{},
+				sbom.Classifications{Dependencies: sbom.DependencyNodes{
+					Direct: []sbom.NodeConfig{{Label: "//lib:dep", MetadataFile: metadata}},
+				}},
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := (*bom.Components)[0].Copyright; got != tc.want {
+				t.Fatalf("Copyright = %q, want %q", got, tc.want)
+			}
+			var notices []string
+			if properties := (*bom.Components)[0].Properties; properties != nil {
+				for _, p := range *properties {
+					if p.Name == "bazel:copyright" {
+						notices = append(notices, p.Value)
+					}
+				}
+			}
+			var wantNotices []string
+			if tc.want != "" {
+				wantNotices = strings.Split(tc.want, "\n")
+			}
+			if !reflect.DeepEqual(notices, wantNotices) {
+				t.Fatalf("bazel:copyright properties = %q, want %q", notices, wantNotices)
+			}
+		})
+	}
+}
+
+func TestGenerateBOM_MapsLicenseCopyrightNotices(t *testing.T) {
+	metadata := writeAgentMetadata(t, t.TempDir(), map[string]string{
+		"build.bazel.attribute.license": `{"label":"//:l","expression":{"operator":"OR","operands":[{"kind":{"identifier":"MIT","name":"MIT License","copyright":["Copyright © 2026 The authors"]}},{"kind":{"identifier":"Apache-2.0","name":"Apache License 2.0","copyright":["Copyright © 2019 A. Cöntributor","Copyright © 2020 B. Cöntributor"]}}]}}`,
+	})
+	bom, err := GenerateBOM(
+		sbom.GraphConfig{},
+		sbom.Classifications{Dependencies: sbom.DependencyNodes{
+			Direct: []sbom.NodeConfig{{Label: "//lib:dep", MetadataFile: metadata}},
+		}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	component := (*bom.Components)[0]
+	if want := "Copyright © 2026 The authors\nCopyright © 2019 A. Cöntributor\nCopyright © 2020 B. Cöntributor"; component.Copyright != want {
+		t.Fatalf("Copyright = %q, want the aggregate of the license notices %q", component.Copyright, want)
+	}
+	if component.Properties != nil {
+		t.Fatalf("Properties = %#v, want none: the notices of a license are properties of the license", *component.Properties)
+	}
+	choice := (*component.Licenses)[0]
+	if choice.Properties != nil {
+		t.Fatalf("expression Properties = %#v, want none: the notices are annotations", *choice.Properties)
+	}
+	details := *choice.ExpressionDetails
+	if len(details) != 2 || details[0].BOMRef != "license:pkg:generic/dep@1.0:MIT" || details[1].BOMRef != "license:pkg:generic/dep@1.0:Apache-2.0" {
+		t.Fatalf("ExpressionDetails = %#v, want a bom-ref for MIT and Apache-2.0", details)
+	}
+	type note struct{ ref, subject, text string }
+	var got []note
+	for _, a := range *bom.Annotations {
+		if a.Subjects == nil || len(*a.Subjects) != 1 || a.Annotator == nil {
+			t.Fatalf("annotation = %#v, want one subject and an annotator", a)
+		}
+		got = append(got, note{a.BOMRef, string((*a.Subjects)[0]), a.Text})
+	}
+	want := []note{
+		{"copyright:pkg:generic/dep@1.0:MIT:1", "license:pkg:generic/dep@1.0:MIT", "Copyright © 2026 The authors"},
+		{"copyright:pkg:generic/dep@1.0:Apache-2.0:1", "license:pkg:generic/dep@1.0:Apache-2.0", "Copyright © 2019 A. Cöntributor"},
+		{"copyright:pkg:generic/dep@1.0:Apache-2.0:2", "license:pkg:generic/dep@1.0:Apache-2.0", "Copyright © 2020 B. Cöntributor"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("annotations = %#v, want %#v", got, want)
+	}
+}
+
+func TestGenerateBOM_MapsSingleLicenseCopyrightNotices(t *testing.T) {
+	metadata := writeAgentMetadata(t, t.TempDir(), map[string]string{
+		"build.bazel.attribute.license": `{"label":"//:l","expression":{"kind":{"identifier":"MIT","name":"MIT License","copyright":["Copyright © 2026 The authors"]}}}`,
+	})
+	bom, err := GenerateBOM(
+		sbom.GraphConfig{},
+		sbom.Classifications{Dependencies: sbom.DependencyNodes{
+			Direct: []sbom.NodeConfig{{Label: "//lib:dep", MetadataFile: metadata}},
+		}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	component := (*bom.Components)[0]
+	if component.Properties != nil {
+		t.Fatalf("Properties = %#v, want none", *component.Properties)
+	}
+	license := (*component.Licenses)[0].License
+	want := []cdx.Property{{Name: "bazel:copyright", Value: "Copyright © 2026 The authors"}}
+	if license == nil || license.Properties == nil || !reflect.DeepEqual(*license.Properties, want) {
+		t.Fatalf("license = %#v, want Properties %#v", license, want)
+	}
+}
+
+func TestGenerateBOM_AggregatesPackageAndLicenseCopyrightNotices(t *testing.T) {
+	metadata := writeAgentMetadata(t, t.TempDir(), map[string]string{
+		"build.bazel.attribute.copyright_notice": `["Copyright © 2026 The authors","Copyright © 2019 A. Cöntributor"]`,
+		"build.bazel.attribute.license":          `{"label":"//:l","expression":{"kind":{"identifier":"MIT","name":"MIT License","copyright":["Copyright © 2019 A. Cöntributor","Copyright © 1999 Old Authors"]}}}`,
+	})
+	bom, err := GenerateBOM(
+		sbom.GraphConfig{},
+		sbom.Classifications{Dependencies: sbom.DependencyNodes{
+			Direct: []sbom.NodeConfig{{Label: "//lib:dep", MetadataFile: metadata}},
+		}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	component := (*bom.Components)[0]
+	if want := "Copyright © 2026 The authors\nCopyright © 2019 A. Cöntributor\nCopyright © 1999 Old Authors"; component.Copyright != want {
+		t.Fatalf("Copyright = %q, want %q", component.Copyright, want)
+	}
+	// The pieces stay separate: the package notices on the component, the
+	// license notices on the license.
+	wantComponent := []cdx.Property{
+		{Name: "bazel:copyright", Value: "Copyright © 2026 The authors"},
+		{Name: "bazel:copyright", Value: "Copyright © 2019 A. Cöntributor"},
+	}
+	if component.Properties == nil || !reflect.DeepEqual(*component.Properties, wantComponent) {
+		t.Fatalf("Properties = %#v, want %#v", component.Properties, wantComponent)
+	}
+	wantLicense := []cdx.Property{
+		{Name: "bazel:copyright", Value: "Copyright © 2019 A. Cöntributor"},
+		{Name: "bazel:copyright", Value: "Copyright © 1999 Old Authors"},
+	}
+	license := (*component.Licenses)[0].License
+	if license == nil || license.Properties == nil || !reflect.DeepEqual(*license.Properties, wantLicense) {
+		t.Fatalf("license = %#v, want Properties %#v", license, wantLicense)
+	}
+}
+
+func TestGenerateBOM_FailsOnDistinctMetadataWithTheSamePURL(t *testing.T) {
+	license := `{"label":"//:l","expression":{"operator":"OR","operands":[{"kind":{"identifier":"MIT","name":"MIT License","copyright":["Copyright © 2026 The authors"]}},{"kind":{"identifier":"Apache-2.0","name":"Apache License 2.0"}}]}}`
+	first := writeAgentMetadata(t, t.TempDir(), map[string]string{"build.bazel.attribute.license": license})
+	second := writeAgentMetadata(t, t.TempDir(), map[string]string{"build.bazel.attribute.license": license})
+	tests := []struct {
+		name            string
+		root            *sbom.NodeConfig
+		direct, transit []sbom.NodeConfig
+	}{
+		{"two direct dependencies", nil, []sbom.NodeConfig{{Label: "//lib:a", MetadataFile: first}, {Label: "//lib:b", MetadataFile: second}}, nil},
+		{"direct and transitive dependencies", nil, []sbom.NodeConfig{{Label: "//lib:a", MetadataFile: first}}, []sbom.NodeConfig{{Label: "//lib:b", MetadataFile: second}}},
+		{"root and dependency", &sbom.NodeConfig{Label: "//lib:a", MetadataFile: first}, []sbom.NodeConfig{{Label: "//lib:b", MetadataFile: second}}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := GenerateBOM(sbom.GraphConfig{}, sbom.Classifications{
+				RootComponent: tt.root,
+				Dependencies:  sbom.DependencyNodes{Direct: tt.direct, Transitive: tt.transit},
+			})
+			if err == nil || !strings.Contains(err.Error(), "//lib:a and //lib:b declare the same package URL pkg:generic/dep@1.0") {
+				t.Fatalf("GenerateBOM() error = %v, want the labels and the package URL", err)
+			}
+		})
+	}
+}

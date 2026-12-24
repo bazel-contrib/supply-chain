@@ -6,13 +6,14 @@ load("@package_metadata//licenses/rules:license_conjunction.bzl", "license_conju
 load("@rules_testing//lib:analysis_test.bzl", "analysis_test")
 load("@rules_testing//lib:truth.bzl", "matching")
 
-def license_expression_failure_test(*, name, message, expression = None, kind = None, kinds = None):
+def license_expression_failure_test(*, name, message, expression = None, kind = None, kinds = None, or_later = False):
     """Asserts that analyzing a `license` with `expression` or `kind` fails with `message`."""
     license(
         name = name + "_license",
         expression = expression,
         kind = kind,
         kinds = kinds,
+        or_later = or_later,
         tags = ["manual"],
     )
     analysis_test(

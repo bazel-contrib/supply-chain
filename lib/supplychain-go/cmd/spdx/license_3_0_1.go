@@ -18,6 +18,9 @@ type licenseCollector struct {
 	elements []spdx.AnyElement
 	byKey    map[licenseKey]spdx.AnyElement
 	variants map[string]int
+	// taken holds the ids of the elements: the identifiers the packages
+	// declare, which must keep their id, and the ids given to variants.
+	taken map[string]bool
 	// Counters of the nodes without an identifier of their own. The ids are
 	// assigned here, in order of appearance, because the library would number
 	// them in an order that changes between runs.
@@ -31,14 +34,27 @@ type licenseKey struct {
 
 // declaredLicenses creates the license elements of the packages and the
 // hasDeclaredLicense relationships to them. Relationship ids start at
-// firstRelationship.
-func declaredLicenses(packages []*spdx.Package, licenseOf map[*spdx.Package]*supplychain.LicenseAttribute, firstRelationship int) ([]spdx.AnyElement, []*spdx.Relationship, error) {
+// firstRelationship. It also returns, by package, the element of each license
+// that has copyright notices, by the identifier it has in the expression.
+func declaredLicenses(packages []*spdx.Package, licenseOf map[*spdx.Package]*supplychain.LicenseAttribute, firstRelationship int) ([]spdx.AnyElement, []*spdx.Relationship, map[*spdx.Package]map[string]spdx.AnyElement, error) {
 	c := &licenseCollector{
 		byKey:    make(map[licenseKey]spdx.AnyElement),
 		variants: make(map[string]int),
+		taken:    make(map[string]bool),
 		nodes:    make(map[string]int),
 	}
+	// A variant must not take the id that a package declares for its own
+	// license, whichever package comes first.
+	for _, pkg := range packages {
+		if attribute, ok := licenseOf[pkg]; ok {
+			for _, kind := range attribute.Root().Kinds() {
+				c.taken[kind.RefID(false)] = true
+				c.taken[kind.RefID(true)] = true
+			}
+		}
+	}
 	var relationships []*spdx.Relationship
+	noticed := make(map[*spdx.Package]map[string]spdx.AnyElement)
 	for _, pkg := range packages {
 		attribute, ok := licenseOf[pkg]
 		if !ok {
@@ -47,11 +63,11 @@ func declaredLicenses(packages []*spdx.Package, licenseOf map[*spdx.Package]*sup
 		root := attribute.Root()
 		text, err := attribute.Texts()
 		if err != nil {
-			return nil, nil, fmt.Errorf("reading the license text of %s: %w", pkg.Name, err)
+			return nil, nil, nil, fmt.Errorf("reading the license text of %s: %w", pkg.Name, err)
 		}
 		node, err := c.node(root, text)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		relationships = append(relationships, &spdx.Relationship{
 			ID:   fmt.Sprintf("rel-%d", firstRelationship+len(relationships)),
@@ -59,8 +75,17 @@ func declaredLicenses(packages []*spdx.Package, licenseOf map[*spdx.Package]*sup
 			To:   spdx.ElementList{node},
 			Type: spdx.RelationshipType_HasDeclaredLicense,
 		})
+		for _, kind := range root.Kinds() {
+			if len(kind.Copyright) == 0 {
+				continue
+			}
+			if noticed[pkg] == nil {
+				noticed[pkg] = make(map[string]spdx.AnyElement)
+			}
+			noticed[pkg][kind.RefID(false)] = c.license(kind, text[kind.Identifier])
+		}
 	}
-	return c.elements, relationships, nil
+	return c.elements, relationships, noticed, nil
 }
 
 func (c *licenseCollector) node(e supplychain.LicenseExpression, texts map[string]string) (spdx.AnyLicenseInfo, error) {
@@ -131,17 +156,25 @@ func (c *licenseCollector) addition(kind supplychain.LicenseKind, text string) s
 
 // define returns the element of key, creating it with make if it is new. make
 // gets the id of the element: the identifier, suffixed if another element
-// already uses it with a different text.
+// already uses it with a different text. A suffixed id is never one that a
+// package declares.
 func (c *licenseCollector) define(key licenseKey, make func(id string) spdx.AnyElement) spdx.AnyElement {
 	if element, ok := c.byKey[key]; ok {
 		return element
 	}
 	id := key.id
 	idKey := fmt.Sprintf("%v:%s", key.exception, key.id)
-	if n := c.variants[idKey]; n > 0 {
-		id = fmt.Sprintf("%s-%d", id, n)
+	if c.variants[idKey] > 0 {
+		for n := c.variants[idKey]; ; n++ {
+			if candidate := fmt.Sprintf("%s-%d", key.id, n); !c.taken[candidate] {
+				id = candidate
+				c.variants[idKey] = n
+				break
+			}
+		}
 	}
 	c.variants[idKey]++
+	c.taken[id] = true
 	element := make(id)
 	c.byKey[key] = element
 	c.elements = append(c.elements, element)

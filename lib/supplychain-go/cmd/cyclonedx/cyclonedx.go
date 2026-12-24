@@ -82,6 +82,11 @@ func main() {
 		bom.Metadata = &cdx.Metadata{}
 	}
 	bom.Metadata.Timestamp = created.Format(time.RFC3339)
+	if bom.Annotations != nil {
+		for i := range *bom.Annotations {
+			(*bom.Annotations)[i].Timestamp = bom.Metadata.Timestamp
+		}
+	}
 
 	serialNumber, err := readSerialNumber(serialNumberPath)
 	if err != nil {
@@ -145,17 +150,18 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 	graph = sbom.NormalizeGraph(graph)
 	components := make([]cdx.Component, 0)
 	labelToBOMRef := make(map[string]string)
+	var annotations []cdx.Annotation
 	var rootComponent *cdx.Component
 
 	// Helper function to create component from node
-	createComponent := func(node *sbom.NodeConfig) (cdx.Component, error) {
+	createComponent := func(node *sbom.NodeConfig) (cdx.Component, []cdx.Annotation, error) {
 		if node.MetadataFile == "" {
-			return cdx.Component{}, fmt.Errorf("node %s has no metadata file", node.Label)
+			return cdx.Component{}, nil, fmt.Errorf("node %s has no metadata file", node.Label)
 		}
 
 		pkgMetadata, err := supplychain.ReadPackageMetadataFromFile(node.MetadataFile)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading metadata file %s: %w", node.MetadataFile, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading metadata file %s: %w", node.MetadataFile, err)
 		}
 
 		purl := pkgMetadata.GetPURL()
@@ -196,28 +202,29 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 
 		licenseAttribute, err := supplychain.GetLicenseAttribute(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading license of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading license of %s: %w", node.Label, err)
 		}
 		component.Licenses, err = licensesOf(licenseAttribute)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading the license texts of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading the license texts of %s: %w", node.Label, err)
 		}
+		componentAnnotations := annotateLicenseCopyrights(bomRef, licenseAttribute, component.Licenses)
 
 		integrity, err := supplychain.GetIntegrityAttribute(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading integrity of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading integrity of %s: %w", node.Label, err)
 		}
 		if integrity != nil {
 			hashes, err := hashesOf(*integrity)
 			if err != nil {
-				return cdx.Component{}, fmt.Errorf("error reading integrity of %s: %w", node.Label, err)
+				return cdx.Component{}, nil, fmt.Errorf("error reading integrity of %s: %w", node.Label, err)
 			}
 			component.Hashes = hashes
 		}
 
 		cpeAttribute, err := supplychain.GetCPEAttribute(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading CPE of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading CPE of %s: %w", node.Label, err)
 		}
 		if cpeAttribute != nil && len(*cpeAttribute) > 0 {
 			// A CycloneDX component has room for a single CPE. It is the first
@@ -231,68 +238,86 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 
 		patches, err := supplychain.GetPatchAttributes(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading patches of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading patches of %s: %w", node.Label, err)
 		}
 		pedigree, err := pedigreeOf(patches, !config.omitPatchFiles)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reporting patches of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reporting patches of %s: %w", node.Label, err)
 		}
 		component.Pedigree = pedigree
 
 		ancestors, err := supplychain.GetAncestorAttributes(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading ancestors of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading ancestors of %s: %w", node.Label, err)
 		}
 		if len(ancestors) > 0 {
 			ancestorComponents, err := ancestorComponentsOf(ancestors)
 			if err != nil {
-				return cdx.Component{}, fmt.Errorf("error reporting ancestors of %s: %w", node.Label, err)
+				return cdx.Component{}, nil, fmt.Errorf("error reporting ancestors of %s: %w", node.Label, err)
 			}
 			if component.Pedigree == nil {
 				component.Pedigree = &cdx.Pedigree{}
 			}
 			component.Pedigree.Ancestors = &ancestorComponents
 		}
+		copyrightAttribute, err := supplychain.GetCopyrightNoticeAttribute(pkgMetadata)
+		if err != nil {
+			return cdx.Component{}, nil, fmt.Errorf("error reading copyright notice of %s: %w", node.Label, err)
+		}
+		component.Copyright = supplychain.AggregateCopyrightText(copyrightAttribute, licenseAttribute)
+		if copyrightAttribute != nil {
+			// The `copyright` is a single string: the notices are also
+			// properties, one each, so that they stay separate.
+			for _, notice := range *copyrightAttribute {
+				properties := append(valueOrEmpty(component.Properties), cdx.Property{Name: "bazel:copyright", Value: notice})
+				component.Properties = &properties
+			}
+		}
 		supplierAttribute, err := supplychain.GetSupplierAttribute(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading supplier of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading supplier of %s: %w", node.Label, err)
 		}
 		component.Supplier = supplierEntityOf(supplierAttribute)
 
 		originatorAttribute, err := supplychain.GetOriginatorAttribute(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, fmt.Errorf("error reading originator of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading originator of %s: %w", node.Label, err)
 		}
 		component.Publisher = publisherOf(originatorAttribute)
 
 		labelToBOMRef[node.Label] = bomRef
-		return component, nil
+		return component, componentAnnotations, nil
 	}
 
 	// Handle root component
+	// The label of the component that has each BOMRef.
+	seenBOMRef := make(map[string]string)
 	if classifications.RootComponent != nil {
-		comp, err := createComponent(classifications.RootComponent)
+		comp, compAnnotations, err := createComponent(classifications.RootComponent)
 		if err != nil {
 			return nil, err
 		}
 		rootComponent = &comp
+		seenBOMRef[comp.BOMRef] = classifications.RootComponent.Label
+		annotations = append(annotations, compAnnotations...)
 	}
 
-	// Add direct and transitive dependencies, skipping any component whose
-	// BOMRef was already added (classification should already be unique per
-	// component, but a duplicate BOMRef is invalid CycloneDX, so guard here
-	// too).
-	seenBOMRef := make(map[string]bool)
+	// Add direct and transitive dependencies. Two components with the same
+	// BOMRef are invalid CycloneDX. Classification already merges the targets
+	// that share a metadata file, so this is the case of distinct metadata
+	// files that declare the same package URL: they are not told apart by
+	// anything, and one of them would silently replace the other.
 	addComponent := func(node *sbom.NodeConfig) error {
-		comp, err := createComponent(node)
+		comp, compAnnotations, err := createComponent(node)
 		if err != nil {
 			return err
 		}
-		if seenBOMRef[comp.BOMRef] {
-			return nil
+		if label, ok := seenBOMRef[comp.BOMRef]; ok {
+			return fmt.Errorf("%s and %s declare the same package URL %s in distinct metadata files", label, node.Label, comp.BOMRef)
 		}
-		seenBOMRef[comp.BOMRef] = true
+		seenBOMRef[comp.BOMRef] = node.Label
 		components = append(components, comp)
+		annotations = append(annotations, compAnnotations...)
 		return nil
 	}
 
@@ -369,6 +394,9 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 	}
 
 	bom.Dependencies = dependencies
+	if len(annotations) > 0 {
+		bom.Annotations = &annotations
+	}
 
 	// Add metadata with tool information and root component
 	metadata := &cdx.Metadata{
@@ -395,9 +423,9 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 // licensesOf converts the license attribute of a package to CycloneDX: a
 // single license is identified by its SPDX identifier, or by its name if it is
 // custom, with its text if the license has a file.
-// Anything else is an SPDX license expression, with the text of each of its
-// licenses and exceptions as the `expressionDetails`, which CycloneDX 1.7
-// relates to the identifiers of the expression. An identifier without a file
+// Anything else is an SPDX license expression, with each of its licenses and
+// exceptions as the `expressionDetails`, which CycloneDX 1.7 relates to the
+// identifiers of the expression, with its text if it has one. An identifier without a file
 // of its own gets the file of the whole attribute, but only when another
 // identifier has a file of its own: a lone file of the attribute is a
 // description of the package, not of one identifier.
@@ -437,7 +465,55 @@ func licensesOf(attribute *supplychain.LicenseAttribute) (*cdx.Licenses, error) 
 		}
 		license.Text = &cdx.AttachedText{ContentType: "text/plain", Content: string(content)}
 	}
+	// CycloneDX has no copyright on a license: its notices are properties.
+	for _, c := range attribute.CopyrightNotices() {
+		properties := append(valueOrEmpty(license.Properties), cdx.Property{Name: "bazel:copyright", Value: c.Notice})
+		license.Properties = &properties
+	}
 	return &cdx.Licenses{{License: &license}}, nil
+}
+
+// annotateLicenseCopyrights reports the copyright notices of the licenses of
+// an expression. CycloneDX has no copyright on a license, and the details of
+// an expression take no properties, so each notice is an annotation of the
+// `expressionDetails` entry of its license, which gets a `bom-ref` for that
+// purpose. The text of the annotation is the notice, and its own `bom-ref`,
+// `copyright:<component>:<license>:<n>`, tells it from other annotations. The licenses are those of the component `componentRef`, and the
+// notices of a single license are properties of its license object instead.
+// The timestamp of the annotations is set by the caller.
+func annotateLicenseCopyrights(componentRef string, attribute *supplychain.LicenseAttribute, licenses *cdx.Licenses) []cdx.Annotation {
+	if attribute == nil || licenses == nil || len(*licenses) != 1 || (*licenses)[0].ExpressionDetails == nil {
+		return nil
+	}
+	details := *(*licenses)[0].ExpressionDetails
+	counts := map[string]int{}
+	var annotations []cdx.Annotation
+	for _, c := range attribute.CopyrightNotices() {
+		// The notices of a license apply to each of its terms in the
+		// expression: `GPL-2.0-only` and `GPL-2.0-only+` alike.
+		for i := range details {
+			id := details[i].LicenseIdentifier
+			if id != c.License && id != c.License+"+" {
+				continue
+			}
+			ref := "license:" + componentRef + ":" + id
+			details[i].BOMRef = ref
+			counts[id]++
+			subjects := []cdx.BOMReference{cdx.BOMReference(ref)}
+			annotations = append(annotations, cdx.Annotation{
+				// The annotation has no type, so its `bom-ref` marks it as the
+				// n-th copyright notice of a license of the component.
+				BOMRef:   fmt.Sprintf("copyright:%s:%s:%d", componentRef, id, counts[id]),
+				Subjects: &subjects,
+				Annotator: &cdx.Annotator{Component: &cdx.Component{
+					Type: cdx.ComponentTypeApplication,
+					Name: "Bazel Supply Chain Tools CycloneDX generator",
+				}},
+				Text: c.Notice,
+			})
+		}
+	}
+	return annotations
 }
 
 // expressionDetailsOf returns the text of every license and exception of the
@@ -456,22 +532,23 @@ func expressionDetailsOf(root supplychain.LicenseExpression, fallback string) ([
 	var details []cdx.LicenseExpressionDetail
 	seen := map[string]bool{}
 	add := func(id string, kind supplychain.LicenseKind) error {
+		if seen[id] {
+			return nil
+		}
+		seen[id] = true
+		detail := cdx.LicenseExpressionDetail{LicenseIdentifier: id}
 		path := kind.Text
 		if path == "" {
 			path = fallback
 		}
-		if path == "" || seen[id] {
-			return nil
+		if path != "" {
+			content, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			detail.Text = &cdx.AttachedText{ContentType: "text/plain", Content: string(content)}
 		}
-		seen[id] = true
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		details = append(details, cdx.LicenseExpressionDetail{
-			LicenseIdentifier: id,
-			Text:              &cdx.AttachedText{ContentType: "text/plain", Content: string(content)},
-		})
+		details = append(details, detail)
 		return nil
 	}
 	var walk func(e supplychain.LicenseExpression) error

@@ -1,9 +1,9 @@
 """Compares a generated SBOM with a golden file, both rendered by jq.
 
 jq sorts the keys and pretty-prints, so goldens are readable and their diffs
-are meaningful. The creation time of an SPDX document and the timestamp of a
-CycloneDX one are pinned, since they are the only parts of a report that change
-between runs.
+are meaningful. The creation time of an SPDX document and the timestamps of a CycloneDX one
+(its own and those of its annotations) are pinned, since they are the only
+parts of a report that change between runs.
 
 To update a golden after an intended change:
 
@@ -15,7 +15,7 @@ load("@bazel_skylib//rules:diff_test.bzl", "diff_test")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@jq.bzl//jq:jq.bzl", "jq")
 
-_PIN_CREATION_TIME = 'walk(if type == "object" and has("created") then .created = "1970-01-01T00:00:00Z" elif type == "object" and has("bomFormat") then .metadata.timestamp = "1970-01-01T00:00:00Z" else . end)'
+_PIN_CREATION_TIME = 'walk(if type == "object" and has("created") then .created = "1970-01-01T00:00:00Z" elif type == "object" and has("bomFormat") then .metadata.timestamp = "1970-01-01T00:00:00Z" | (if has("annotations") then .annotations |= map(.timestamp = "1970-01-01T00:00:00Z") else . end) else . end)'
 
 def sbom_golden_test(name, report, golden, **kwargs):
     """Tests that a `spdx` or `cyclonedx` report matches a golden file.

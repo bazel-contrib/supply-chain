@@ -6,7 +6,21 @@
       "bom-ref": "pkg:bazel/acme_plugin@0.4.1",
       "licenses": [
         {
-          "expression": "Apache-2.0 WITH LLVM-exception OR LicenseRef-acme-commercial WITH AdditionRef-acme-linking"
+          "expression": "Apache-2.0 WITH LLVM-exception OR LicenseRef-acme-commercial WITH AdditionRef-acme-linking",
+          "expressionDetails": [
+            {
+              "licenseIdentifier": "Apache-2.0"
+            },
+            {
+              "licenseIdentifier": "LLVM-exception"
+            },
+            {
+              "licenseIdentifier": "LicenseRef-acme-commercial"
+            },
+            {
+              "licenseIdentifier": "AdditionRef-acme-linking"
+            }
+          ]
         }
       ],
       "name": "acme_plugin",
@@ -18,7 +32,15 @@
       "bom-ref": "pkg:bazel/classpath_runtime@21.0.2",
       "licenses": [
         {
-          "expression": "GPL-2.0-only WITH Classpath-exception-2.0"
+          "expression": "GPL-2.0-only WITH Classpath-exception-2.0",
+          "expressionDetails": [
+            {
+              "licenseIdentifier": "GPL-2.0-only"
+            },
+            {
+              "licenseIdentifier": "Classpath-exception-2.0"
+            }
+          ]
         }
       ],
       "name": "classpath_runtime",
@@ -30,7 +52,18 @@
       "bom-ref": "pkg:bazel/crypto_suite@3.1.0",
       "licenses": [
         {
-          "expression": "(Apache-2.0 AND BSD-3-Clause) OR MIT"
+          "expression": "(Apache-2.0 AND BSD-3-Clause) OR MIT",
+          "expressionDetails": [
+            {
+              "licenseIdentifier": "Apache-2.0"
+            },
+            {
+              "licenseIdentifier": "BSD-3-Clause"
+            },
+            {
+              "licenseIdentifier": "MIT"
+            }
+          ]
         }
       ],
       "name": "crypto_suite",
@@ -42,7 +75,15 @@
       "bom-ref": "pkg:bazel/dual_licensed@1.0.219",
       "licenses": [
         {
-          "expression": "Apache-2.0 OR MIT"
+          "expression": "Apache-2.0 OR MIT",
+          "expressionDetails": [
+            {
+              "licenseIdentifier": "Apache-2.0"
+            },
+            {
+              "licenseIdentifier": "MIT"
+            }
+          ]
         }
       ],
       "name": "dual_licensed",
@@ -56,6 +97,9 @@
         {
           "expression": "MIT OR LicenseRef-acme-commercial",
           "expressionDetails": [
+            {
+              "licenseIdentifier": "MIT"
+            },
             {
               "licenseIdentifier": "LicenseRef-acme-commercial",
               "text": {
@@ -107,7 +151,15 @@
       "bom-ref": "pkg:bazel/legacy_gpl@0.9.0",
       "licenses": [
         {
-          "expression": "GPL-2.0+ OR GPL-2.0-with-classpath-exception"
+          "expression": "GPL-2.0+ OR GPL-2.0-with-classpath-exception",
+          "expressionDetails": [
+            {
+              "licenseIdentifier": "GPL-2.0+"
+            },
+            {
+              "licenseIdentifier": "GPL-2.0-with-classpath-exception"
+            }
+          ]
         }
       ],
       "name": "legacy_gpl",

@@ -6,7 +6,18 @@
       "bom-ref": "pkg:generic/choice@1.0.0",
       "licenses": [
         {
-          "expression": "MIT OR (Apache-2.0 AND LicenseRef-acme)"
+          "expression": "MIT OR (Apache-2.0 AND LicenseRef-acme)",
+          "expressionDetails": [
+            {
+              "licenseIdentifier": "MIT"
+            },
+            {
+              "licenseIdentifier": "Apache-2.0"
+            },
+            {
+              "licenseIdentifier": "LicenseRef-acme"
+            }
+          ]
         }
       ],
       "name": "choice",
@@ -32,7 +43,12 @@
       "bom-ref": "pkg:generic/or_later@1.0.0",
       "licenses": [
         {
-          "expression": "GPL-3.0+"
+          "expression": "GPL-3.0+",
+          "expressionDetails": [
+            {
+              "licenseIdentifier": "GPL-3.0+"
+            }
+          ]
         }
       ],
       "name": "or_later",
@@ -51,7 +67,21 @@
       "bom-ref": "pkg:generic/with_exception@1.0.0",
       "licenses": [
         {
-          "expression": "GPL-2.0-only WITH Classpath-exception-2.0 OR LicenseRef-acme WITH AdditionRef-acme-linking"
+          "expression": "GPL-2.0-only WITH Classpath-exception-2.0 OR LicenseRef-acme WITH AdditionRef-acme-linking",
+          "expressionDetails": [
+            {
+              "licenseIdentifier": "GPL-2.0-only"
+            },
+            {
+              "licenseIdentifier": "Classpath-exception-2.0"
+            },
+            {
+              "licenseIdentifier": "LicenseRef-acme"
+            },
+            {
+              "licenseIdentifier": "AdditionRef-acme-linking"
+            }
+          ]
         }
       ],
       "name": "with_exception",

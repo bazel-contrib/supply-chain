@@ -109,6 +109,14 @@ This is typically passed to the `attributes` of a `package_metadata` target.
 Copyright `text` entries are assumed to be UTF-8 encoded. Tools for building
 SBOMs presume that.
 
+SBOM generators report the notices of a package, followed by those
+declared on its licenses (`copyright_notices` of the `license` rule) and
+without duplicates, one per line, as the CycloneDX `copyright` of the
+component and as the `software_copyrightText` of the SPDX 3.0.1 package.
+Each notice is also reported on its own, so that they stay separate: as a
+`bazel:copyright` property of the CycloneDX component, and as an annotation
+of the SPDX package.
+
 Usage:
 
 ```starlark
@@ -153,7 +161,7 @@ without insignificant whitespace:
 | Name  | Description | Default Value |
 | :------------- | :------------- | :------------- |
 | <a id="copyright_notice-name"></a>name |  A unique name for this target.   |  none |
-| <a id="copyright_notice-text"></a>text |  Required. One or more copyright notices. UTF-8 encoding.   |  none |
+| <a id="copyright_notice-text"></a>text |  Required. One or more copyright notices, none of them empty. UTF-8 encoding.   |  none |
 | <a id="copyright_notice-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
 | <a id="copyright_notice-visibility"></a>visibility |  The visibility of this target.   |  `None` |
 

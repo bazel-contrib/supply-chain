@@ -1,0 +1,100 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
+  "annotations": [
+    {
+      "annotator": {
+        "component": {
+          "name": "Bazel Supply Chain Tools CycloneDX generator",
+          "type": "application"
+        }
+      },
+      "bom-ref": "copyright:pkg:generic/copyrighted@1.0.0:MIT:1",
+      "subjects": [
+        "license:pkg:generic/copyrighted@1.0.0:MIT"
+      ],
+      "text": "Copyright © 2026 The authors of this stuff.",
+      "timestamp": "1970-01-01T00:00:00Z"
+    },
+    {
+      "annotator": {
+        "component": {
+          "name": "Bazel Supply Chain Tools CycloneDX generator",
+          "type": "application"
+        }
+      },
+      "bom-ref": "copyright:pkg:generic/copyrighted@1.0.0:Apache-2.0:1",
+      "subjects": [
+        "license:pkg:generic/copyrighted@1.0.0:Apache-2.0"
+      ],
+      "text": "Copyright © 2010 C. Cöntributor",
+      "timestamp": "1970-01-01T00:00:00Z"
+    }
+  ],
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "pkg:generic/copyrighted@1.0.0",
+      "copyright": "Copyright © 2026 The authors of this stuff.\nCopyright © 1999 A. Cöntributor\nCopyright © 2010 C. Cöntributor",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0",
+          "expressionDetails": [
+            {
+              "bom-ref": "license:pkg:generic/copyrighted@1.0.0:MIT",
+              "licenseIdentifier": "MIT"
+            },
+            {
+              "bom-ref": "license:pkg:generic/copyrighted@1.0.0:Apache-2.0",
+              "licenseIdentifier": "Apache-2.0"
+            }
+          ]
+        }
+      ],
+      "name": "copyrighted",
+      "properties": [
+        {
+          "name": "bazel:copyright",
+          "value": "Copyright © 2026 The authors of this stuff."
+        },
+        {
+          "name": "bazel:copyright",
+          "value": "Copyright © 1999 A. Cöntributor"
+        }
+      ],
+      "purl": "pkg:generic/copyrighted@1.0.0",
+      "type": "library",
+      "version": "1.0.0"
+    }
+  ],
+  "dependencies": [
+    {
+      "dependsOn": [
+        "pkg:generic/copyrighted@1.0.0"
+      ],
+      "ref": "pkg:generic/app@1.0.0"
+    },
+    {
+      "ref": "pkg:generic/copyrighted@1.0.0"
+    }
+  ],
+  "metadata": {
+    "component": {
+      "bom-ref": "pkg:generic/app@1.0.0",
+      "name": "app",
+      "purl": "pkg:generic/app@1.0.0",
+      "type": "library",
+      "version": "1.0.0"
+    },
+    "timestamp": "1970-01-01T00:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "name": "Bazel Supply Chain Tools CycloneDX generator",
+          "type": "application"
+        }
+      ]
+    }
+  },
+  "specVersion": "1.7",
+  "version": 1
+}

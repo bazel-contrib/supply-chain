@@ -27,6 +27,7 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 	supplierOf := make(map[*spdx.Package]*supplychain.PackageAgent)
 	originatorOf := make(map[*spdx.Package]*supplychain.PackageAgent)
 	ancestorsOf := make(map[*spdx.Package][]*supplychain.AncestorAttribute)
+	copyrightOf := make(map[*spdx.Package]*supplychain.CopyrightNoticeAttribute)
 
 	// Identify the document as a whole (name/namespace, below) by its
 	// subject: preferably the root component; failing that (e.g.
@@ -131,6 +132,14 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 		if originatorAttribute != nil {
 			originatorOf[pkg] = originatorAttribute
 		}
+		copyrightAttribute, err := supplychain.GetCopyrightNoticeAttribute(pkgMetadata)
+		if err != nil {
+			return fmt.Errorf("error reading copyright notice of %s: %w", node.Label, err)
+		}
+		pkg.CopyrightText = supplychain.AggregateCopyrightText(copyrightAttribute, licenseAttribute)
+		if copyrightAttribute != nil {
+			copyrightOf[pkg] = copyrightAttribute
+		}
 		packages = append(packages, pkg)
 		labelToPackage[node.Label] = pkg
 		return nil
@@ -176,7 +185,7 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 		})
 	}
 
-	licenses, licenseRelationships, err := declaredLicenses(packages, licenseOf, len(relationships))
+	licenses, licenseRelationships, noticedLicenses, err := declaredLicenses(packages, licenseOf, len(relationships))
 	if err != nil {
 		return nil, err
 	}
@@ -262,6 +271,46 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 	}
 	for _, agent := range agents.elements {
 		sbomElement.Elements = append(sbomElement.Elements, agent)
+	}
+	// `copyrightText` is a single string, so each notice of the package is
+	// also an annotation of it. SPDX has no copyright on a license: the
+	// notices of a license are annotations of the package too. An annotation
+	// has no type, so its id marks it, and its statement is the notice alone:
+	// `copyright-<package>-<n>` for the n-th notice of the package,
+	// `copyright-<package>-<license>-<n>` for the n-th notice of one of its
+	// licenses.
+	annotate := func(pkg *spdx.Package, id, statement string) *spdx.Annotation {
+		annotation := &spdx.Annotation{
+			ID:           id,
+			CreationInfo: doc.CreationInfo,
+			Subject:      pkg,
+			Type:         spdx.AnnotationType_Other,
+			Statement:    statement,
+		}
+		sbomElement.Elements = append(sbomElement.Elements, annotation)
+		return annotation
+	}
+	for _, pkg := range packages {
+		if notices, ok := copyrightOf[pkg]; ok {
+			for i, notice := range *notices {
+				annotate(pkg, fmt.Sprintf("copyright-%s-%d", pkg.ID, i+1), notice)
+			}
+		}
+		if attribute, ok := licenseOf[pkg]; ok {
+			counts := map[string]int{}
+			for _, c := range attribute.CopyrightNotices() {
+				counts[c.License]++
+				annotation := annotate(pkg, fmt.Sprintf("copyright-%s-%s-%d", pkg.ID, c.License, counts[c.License]), c.Notice)
+				// An annotation has a single subject, the package: the
+				// license it is about is related to it.
+				relationships = append(relationships, &spdx.Relationship{
+					ID:   fmt.Sprintf("rel-%d", len(relationships)),
+					From: annotation,
+					To:   spdx.ElementList{noticedLicenses[pkg][c.License]},
+					Type: spdx.RelationshipType_Other,
+				})
+			}
+		}
 	}
 	for _, relationship := range relationships {
 		sbomElement.Elements = append(sbomElement.Elements, relationship)
