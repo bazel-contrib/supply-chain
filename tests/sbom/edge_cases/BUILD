@@ -11,7 +11,9 @@ load("@package_metadata//licenses/rules:license_exception.bzl", "license_excepti
 load("@package_metadata//licenses/rules:license_exception_kind.bzl", "license_exception_kind")
 load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
 load("@package_metadata//attributes:originator.bzl", "originator")
+load("@package_metadata//attributes:patch.bzl", "patch")
 load("@package_metadata//attributes:supplier.bzl", "supplier")
+load("@package_metadata//attributes:vcs.bzl", "vcs")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 load("@supply_chain_tools//sbom:cyclonedx.bzl", "cyclonedx")
 load("@supply_chain_tools//sbom:sbom.bzl", "sbom")
@@ -720,4 +722,100 @@ sbom_golden_test(
     name = "ancestor_cyclonedx_golden_test",
     golden = "testdata/ancestor_cyclonedx.json",
     report = ":ancestor_cyclonedx",
+)
+
+# Where the code of a package comes from. `coyote` is what this
+# `git_repository` produces, with its patches:
+#
+#     git_repository(
+#         name = "coyote",
+#         remote = "https://github.com/acmecorp/coyote.git",
+#         commit = "9c21e8229f8052c43d71313a07bb208b5db706f4",
+#         patches = ["//third_party/coyote:fix_coyote.patch"],
+#         patch_args = ["-p1"],
+#     )
+#
+# `remote` and `commit` become the `url` of a `vcs` as `git+<remote>@<commit>`,
+# and each of the `patches` a `patch`. The `url` is reported unchanged as a
+# `vcs` external reference, CycloneDX `externalReferences` and SPDX
+# `externalRef`. `tool` is a component built from the sources of the
+# organization: it has no commit to point to.
+vcs(
+    name = "coyote_vcs",
+    url = "git+https://github.com/acmecorp/coyote.git@9c21e8229f8052c43d71313a07bb208b5db706f4",
+)
+
+patch(
+    name = "fix_coyote",
+    description = "Fixes an off-by-one in the coyote parser.",
+    file = "fix_coyote.patch",
+    integrity = ["sha256-xuRwstllAd4P9VMDxm2uLJsMJHV+RMiDma8d1nrbhFg="],
+    type = "unofficial",
+)
+
+package_metadata(
+    name = "coyote_metadata",
+    attributes = [
+        ":coyote_vcs",
+        ":fix_coyote",
+    ],
+    purl = "pkg:generic/coyote@3.1.4",
+)
+
+vcs(
+    name = "tool_vcs",
+    url = "git+https://git.example.com/platform/tool",
+)
+
+package_metadata(
+    name = "tool_metadata",
+    attributes = [":tool_vcs"],
+    purl = "pkg:generic/tool@1.0.0",
+)
+
+filegroup(
+    name = "coyote",
+    applicable_licenses = [":coyote_metadata"],
+)
+
+filegroup(
+    name = "tool",
+    applicable_licenses = [":tool_metadata"],
+)
+
+filegroup(
+    name = "vcs_app",
+    srcs = [
+        ":coyote",
+        ":tool",
+    ],
+    applicable_licenses = [":app_metadata"],
+)
+
+sbom(
+    name = "vcs_sbom",
+    target = ":vcs_app",
+)
+
+spdx(
+    name = "vcs_spdx",
+    format = "json-ld",
+    sbom = ":vcs_sbom",
+)
+
+sbom_golden_test(
+    name = "vcs_spdx_golden_test",
+    golden = "testdata/vcs_spdx.json",
+    report = ":vcs_spdx",
+)
+
+cyclonedx(
+    name = "vcs_cyclonedx",
+    sbom = ":vcs_sbom",
+)
+
+sbom_golden_test(
+    name = "vcs_cyclonedx_golden_test",
+    golden = "testdata/vcs_cyclonedx.json",
+    report = ":vcs_cyclonedx",
 )

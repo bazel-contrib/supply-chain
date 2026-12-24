@@ -28,6 +28,7 @@ go_test(
         "cyclonedx_test.go",
         "license_test.go",
         "pedigree_test.go",
+        "vcs_test.go",
     ],
     embed = [":cyclonedx_lib"],
     deps = [

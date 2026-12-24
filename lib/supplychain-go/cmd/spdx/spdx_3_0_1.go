@@ -131,6 +131,16 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 		if originatorAttribute != nil {
 			originatorOf[pkg] = originatorAttribute
 		}
+		vcsAttribute, err := supplychain.GetVCSAttribute(pkgMetadata)
+		if err != nil {
+			return fmt.Errorf("error reading vcs of %s: %w", node.Label, err)
+		}
+		if vcsAttribute != nil {
+			pkg.ExternalRefs = append(pkg.ExternalRefs, &spdx.ExternalRef{
+				Type:     spdx.ExternalRefType_Vcs,
+				Locators: []string{vcsAttribute.URL},
+			})
+		}
 		packages = append(packages, pkg)
 		labelToPackage[node.Label] = pkg
 		return nil

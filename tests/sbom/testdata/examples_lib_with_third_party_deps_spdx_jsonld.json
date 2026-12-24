@@ -65,6 +65,15 @@
     },
     {
       "creationInfo": "_:CreationInfo-1",
+      "externalRef": [
+        {
+          "externalRefType": "vcs",
+          "locator": [
+            "git+https://github.com/acmecorp/coyote.git@9c21e8229f8052c43d71313a07bb208b5db706f4"
+          ],
+          "type": "ExternalRef"
+        }
+      ],
       "name": "coyote",
       "originatedBy": [
         "SPDXRef:agent-8c390ea8ad2204a96009ec9606de848b0bbaf5744ecba31e0c530bc834b45f7b"

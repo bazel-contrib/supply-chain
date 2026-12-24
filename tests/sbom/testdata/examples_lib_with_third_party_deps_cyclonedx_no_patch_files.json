@@ -8,6 +8,10 @@
         {
           "type": "distribution",
           "url": "https://github.com/acmecorp/coyote/archive/refs/tags/3.1.4.tar.gz"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/acmecorp/coyote.git@9c21e8229f8052c43d71313a07bb208b5db706f4"
         }
       ],
       "hashes": [

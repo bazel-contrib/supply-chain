@@ -4,6 +4,7 @@ exports_files(
         "integrity.bzl",
         "supplier.bzl",
         "originator.bzl",
+        "vcs.bzl",
         "copyright_notice.bzl",
         "cpe.bzl",
         "patch.bzl",
@@ -24,6 +25,7 @@ filegroup(
         "originator.bzl",
         "patch.bzl",
         "supplier.bzl",
+        "vcs.bzl",
     ] + [
         "//providers:srcs",
     ],

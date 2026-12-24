@@ -1,0 +1,82 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "pkg:generic/coyote@3.1.4",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/acmecorp/coyote.git@9c21e8229f8052c43d71313a07bb208b5db706f4"
+        }
+      ],
+      "name": "coyote",
+      "pedigree": {
+        "notes": "fix_coyote.patch: Fixes an off-by-one in the coyote parser. Patch file sbom/edge_cases/fix_coyote.patch in the repository that declares the package.",
+        "patches": [
+          {
+            "diff": {
+              "text": {
+                "content": "LS0tIGEvcGFyc2VyLmMKKysrIGIvcGFyc2VyLmMKQEAgLTEwLDEgKzEwLDEgQEAKLSAgZm9yIChpID0gMDsgaSA8PSBuOyBpKyspCisgIGZvciAoaSA9IDA7IGkgPCBuOyBpKyspCg==",
+                "contentType": "text/x-patch",
+                "encoding": "base64"
+              }
+            },
+            "type": "unofficial"
+          }
+        ]
+      },
+      "purl": "pkg:generic/coyote@3.1.4",
+      "type": "library",
+      "version": "3.1.4"
+    },
+    {
+      "bom-ref": "pkg:generic/tool@1.0.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "git+https://git.example.com/platform/tool"
+        }
+      ],
+      "name": "tool",
+      "purl": "pkg:generic/tool@1.0.0",
+      "type": "library",
+      "version": "1.0.0"
+    }
+  ],
+  "dependencies": [
+    {
+      "dependsOn": [
+        "pkg:generic/coyote@3.1.4",
+        "pkg:generic/tool@1.0.0"
+      ],
+      "ref": "pkg:generic/app@1.0.0"
+    },
+    {
+      "ref": "pkg:generic/coyote@3.1.4"
+    },
+    {
+      "ref": "pkg:generic/tool@1.0.0"
+    }
+  ],
+  "metadata": {
+    "component": {
+      "bom-ref": "pkg:generic/app@1.0.0",
+      "name": "app",
+      "purl": "pkg:generic/app@1.0.0",
+      "type": "library",
+      "version": "1.0.0"
+    },
+    "timestamp": "1970-01-01T00:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "name": "Bazel Supply Chain Tools CycloneDX generator",
+          "type": "application"
+        }
+      ]
+    }
+  },
+  "specVersion": "1.7",
+  "version": 1
+}

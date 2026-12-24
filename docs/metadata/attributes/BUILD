@@ -25,6 +25,7 @@ load("@stardoc//stardoc:stardoc.bzl", "stardoc")
         "supplier",
         "originator",
         "patch",
+        "vcs",
         "defs",
     ]
 ]

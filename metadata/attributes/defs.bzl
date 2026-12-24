@@ -7,6 +7,7 @@ load("//attributes:integrity.bzl", _integrity = "integrity")
 load("//attributes:originator.bzl", _originator = "originator")
 load("//attributes:patch.bzl", _patch = "patch")
 load("//attributes:supplier.bzl", _supplier = "supplier")
+load("//attributes:vcs.bzl", _vcs = "vcs")
 
 visibility("public")
 
@@ -18,3 +19,4 @@ cpe = _cpe
 patch = _patch
 supplier = _supplier
 originator = _originator
+vcs = _vcs
