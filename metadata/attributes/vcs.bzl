@@ -10,7 +10,9 @@ KIND = "build.bazel.attribute.vcs"
 def _has_credentials(url):
     if "://" not in url:
         return False
-    authority = url.split("://", 1)[1].split("/", 1)[0]
+    authority = url.split("://", 1)[1]
+    for delimiter in ["/", "?", "#"]:
+        authority = authority.split(delimiter, 1)[0]
     return "@" in authority and ":" in authority.rsplit("@", 1)[0]
 
 def _vcs_impl(ctx):

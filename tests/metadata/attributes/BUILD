@@ -235,5 +235,6 @@ diff_test(
     for name, url in [
         ("valid-1", "git+https://github.com/acmecorp/coyote@9c21e8229f8052c43d71313a07bb208b5db706f4"),
         ("valid-2", "https://hg.example.com/internal/tool"),
+        ("valid-3", "https://example.com?ref=release:v1@candidate"),
     ]
 ]

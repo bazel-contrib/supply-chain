@@ -17,11 +17,26 @@ func TestParsePackageVCS(t *testing.T) {
 	}, *vcs)
 }
 
+func TestParsePackageVCSAllowed(t *testing.T) {
+	for name, url := range map[string]string{
+		"user name only":       "ssh://git@example.com/acmecorp/coyote.git",
+		"scp-like":             "git@example.com:acmecorp/coyote.git",
+		"colon after the host": "https://example.com?ref=release:v1@candidate",
+		"colon in a fragment":  "https://example.com/repo#a:b@c",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := parsePackageVCS(strings.NewReader(`{"url":"` + url + `"}`))
+			assert.NoError(t, err)
+		})
+	}
+}
+
 func TestParsePackageVCSInvalid(t *testing.T) {
 	for name, input := range map[string]string{
 		"no url":        `{}`,
 		"empty url":     `{"url":""}`,
 		"unknown field": `{"url":"https://example.com/repo","type":"git"}`,
+		"password":      `{"url":"https://user:secret@example.com/repo"}`,
 		"not an object": `[]`,
 	} {
 		t.Run(name, func(t *testing.T) {

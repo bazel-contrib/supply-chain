@@ -551,6 +551,12 @@ vcs_failure_test(
 )
 
 vcs_failure_test(
+    name = "vcs_url_with_password_after_path_char_test",
+    message = "url must not embed credentials",
+    url = "https://user:secret@example.com/repo.git?ref=main",
+)
+
+vcs_failure_test(
     name = "vcs_url_with_password_test",
     message = "url must not embed credentials",
     url = "https://user:secret@example.com/repo.git",
