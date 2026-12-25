@@ -18,6 +18,7 @@ filegroup(
         "//purl/private/percent_encoding:srcs",
         "//purl/private/strings:srcs",
         "//purl/private/validation:srcs",
+        "//purl/private/vers:srcs",
     ],
     visibility = [
         "//purl:__subpackages__",
