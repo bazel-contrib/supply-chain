@@ -19,7 +19,8 @@
           {
             "licenseIdentifier": "MIT"
           }
-        ]
+        ],
+        "acknowledgement": "declared"
       }
     ]
   },
@@ -43,7 +44,8 @@
           {
             "licenseIdentifier": "MIT"
           }
-        ]
+        ],
+        "acknowledgement": "declared"
       }
     ]
   },
@@ -67,7 +69,8 @@
           {
             "licenseIdentifier": "Apache-2.0"
           }
-        ]
+        ],
+        "acknowledgement": "declared"
       }
     ]
   },
@@ -94,7 +97,8 @@
           {
             "licenseIdentifier": "LLVM-exception"
           }
-        ]
+        ],
+        "acknowledgement": "concluded"
       }
     ],
     "evidence": [
@@ -107,7 +111,8 @@
           {
             "licenseIdentifier": "MIT"
           }
-        ]
+        ],
+        "acknowledgement": "declared"
       }
     ]
   },

@@ -7,6 +7,7 @@
       "evidence": {
         "licenses": [
           {
+            "acknowledgement": "declared",
             "expression": "Apache-2.0 WITH LLVM-exception OR LicenseRef-acme-commercial WITH AdditionRef-acme-linking",
             "expressionDetails": [
               {
@@ -27,6 +28,7 @@
       },
       "licenses": [
         {
+          "acknowledgement": "concluded",
           "expression": "Apache-2.0 WITH LLVM-exception",
           "expressionDetails": [
             {
@@ -91,6 +93,7 @@
       "evidence": {
         "licenses": [
           {
+            "acknowledgement": "declared",
             "expression": "Apache-2.0 OR MIT",
             "expressionDetails": [
               {
@@ -177,6 +180,7 @@
       "evidence": {
         "licenses": [
           {
+            "acknowledgement": "declared",
             "expression": "GPL-2.0+ OR GPL-2.0-with-classpath-exception",
             "expressionDetails": [
               {
@@ -191,6 +195,7 @@
       },
       "licenses": [
         {
+          "acknowledgement": "concluded",
           "expression": "GPL-2.0-only WITH Classpath-exception-2.0",
           "expressionDetails": [
             {

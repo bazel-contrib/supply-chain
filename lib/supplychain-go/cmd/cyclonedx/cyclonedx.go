@@ -459,8 +459,7 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 // identifier has a file of its own: a lone file of the attribute is a
 // description of the package, not of one identifier.
 //
-// The acknowledgement, when set, only applies to licenses: the CycloneDX
-// library has no acknowledgement on expressions.
+// The acknowledgement, when set, is that of the license, or of the expression.
 func licensesOf(attribute *supplychain.LicenseAttribute, acknowledgement cdx.LicenseAcknowledgement) (*cdx.Licenses, error) {
 	if attribute == nil {
 		return nil, nil
@@ -469,6 +468,9 @@ func licensesOf(attribute *supplychain.LicenseAttribute, acknowledgement cdx.Lic
 	root := attribute.Root()
 	if !root.IsSingle() || root.OrLater {
 		choice := cdx.LicenseChoice{Expression: root.String()}
+		if acknowledgement != "" {
+			choice.Acknowledgement = &acknowledgement
+		}
 		details, err := expressionDetailsOf(root, attribute.Text)
 		if err != nil {
 			return nil, err

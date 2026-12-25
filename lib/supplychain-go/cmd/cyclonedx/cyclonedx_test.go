@@ -576,12 +576,17 @@ func TestGenerateBOMConcludedLicenses(t *testing.T) {
 		components["dual"].Licenses)
 	require.NotNil(t, components["dual"].Evidence)
 	require.Len(t, *components["dual"].Evidence.Licenses, 1)
-	assert.Equal(t, "Apache-2.0 OR MIT", (*components["dual"].Evidence.Licenses)[0].Expression)
+	declaredChoice := (*components["dual"].Evidence.Licenses)[0]
+	assert.Equal(t, "Apache-2.0 OR MIT", declaredChoice.Expression)
+	require.NotNil(t, declaredChoice.Acknowledgement)
+	assert.Equal(t, cdx.LicenseAcknowledgementDeclared, *declaredChoice.Acknowledgement)
 
-	// Expressions carry no acknowledgement.
+	// A concluded expression is acknowledged as concluded too.
 	require.Len(t, *components["compound"].Licenses, 1)
-	assert.Equal(t, "MIT AND BSD-3-Clause", (*components["compound"].Licenses)[0].Expression)
-	assert.Nil(t, (*components["compound"].Licenses)[0].Acknowledgement)
+	concludedChoice := (*components["compound"].Licenses)[0]
+	assert.Equal(t, "MIT AND BSD-3-Clause", concludedChoice.Expression)
+	require.NotNil(t, concludedChoice.Acknowledgement)
+	assert.Equal(t, cdx.LicenseAcknowledgementConcluded, *concludedChoice.Acknowledgement)
 
 	// Nothing declared: there is no declared evidence.
 	assert.Equal(t,
