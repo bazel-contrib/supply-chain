@@ -1,12 +1,13 @@
-"""Analysis tests for the `concluded_licenses` of `sbom` targets."""
+"""Analysis tests for `license_conclusion` and the `concluded_licenses` of `sbom` targets."""
 
 load("@package_metadata//licenses/rules:license.bzl", "license")
 load("@rules_testing//lib:analysis_test.bzl", "analysis_test")
 load("@rules_testing//lib:truth.bzl", "matching")
+load("@supply_chain_tools//sbom:license_conclusion.bzl", "license_conclusion")
 load("@supply_chain_tools//sbom:sbom.bzl", "sbom")
 
-def sbom_concluded_licenses_failure_test(*, name, purl, message):
-    """Asserts that an `sbom` concluding a license for `purl` fails with `message`."""
+def license_conclusion_failure_test(*, name, message, purl, vers = ""):
+    """Asserts that an `sbom` concluding a license for `purl` and `vers` fails with `message`."""
     native.filegroup(
         name = name + "_subject",
         tags = ["manual"],
@@ -16,9 +17,16 @@ def sbom_concluded_licenses_failure_test(*, name, purl, message):
         kind = "@package_metadata//licenses/spdx:MIT",
         tags = ["manual"],
     )
+    license_conclusion(
+        name = name + "_conclusion",
+        license = ":" + name + "_license",
+        purl = purl,
+        tags = ["manual"],
+        vers = vers,
+    )
     sbom(
         name = name + "_sbom",
-        concluded_licenses = {purl: ":" + name + "_license"},
+        concluded_licenses = [":" + name + "_conclusion"],
         target = ":" + name + "_subject",
         require_root_metadata = False,
         tags = ["manual"],

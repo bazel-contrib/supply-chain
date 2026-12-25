@@ -40,18 +40,26 @@ cat > "${TMP}/graph.json" <<EOF
  "edges":[{"from":"//root","to":"//dual","type":"depends_on"}]}
 EOF
 
-# write_manifest <require_resolved_choices> [<purl> ...]: every purl is
-# concluded to the MIT license. ${require_matched} (default false) sets
-# `require_matched_concluded_licenses`.
+# write_manifest <require_resolved_choices> [<purl>[ <vers>] ...]: each
+# argument is a PURL, optionally followed by a space and a vers range. Every
+# one is concluded to the MIT license. ${require_matched} (default false) sets
+# `require_matched_concluded_licenses`. Conclusions are labeled
+# //conclusions:c<n>, from 0.
 require_matched=false
 write_manifest() {
   local require_resolved="$1"
   shift
-  local entries="" purl
-  for purl in "$@"; do
-    entries="${entries:+${entries},}\"${purl}\":\"${TMP}/conclusion.json\""
+  local entries="" arg purl vers n=0
+  for arg in "$@"; do
+    purl="${arg%% *}"
+    vers=""
+    if [[ "${arg}" == *" "* ]]; then
+      vers=",\"vers\":\"${arg#* }\""
+    fi
+    entries="${entries:+${entries},}{\"label\":\"//conclusions:c${n}\",\"purl\":\"${purl}\"${vers},\"license\":\"${TMP}/conclusion.json\"}"
+    n=$((n + 1))
   done
-  echo "{\"licenses\":{${entries}},\"require_resolved_choices\":${require_resolved},\"require_matched_concluded_licenses\":${require_matched}}" > "${TMP}/manifest.json"
+  echo "{\"conclusions\":[${entries}],\"require_resolved_choices\":${require_resolved},\"require_matched_concluded_licenses\":${require_matched}}" > "${TMP}/manifest.json"
 }
 
 # run_sbom [flags...]: runs cmd/sbom; the status is in `status`, the stderr in
@@ -114,28 +122,53 @@ expect_success "unmatched conclusion"
 require_matched=true
 write_manifest false "pkg:generic/dual@1.0.0" "pkg:generic/stale@1.0.0"
 run_sbom --concluded-licenses "${TMP}/manifest.json"
-expect_failure "unmatched required conclusion" "pkg:generic/stale@1.0.0"
+expect_failure "unmatched required conclusion" "//conclusions:c1"
 
 write_manifest false "pkg:generic/dual@1.0.0" "pkg:generic/root@1.0.0"
 run_sbom --concluded-licenses "${TMP}/manifest.json"
 expect_success "matched required conclusions"
 require_matched=false
 
-# The version is part of the key.
+# The version is part of the PURL.
 require_matched=true
 write_manifest false "pkg:generic/dual@2.0.0"
 run_sbom --concluded-licenses "${TMP}/manifest.json"
-expect_failure "other version" "pkg:generic/dual@2.0.0"
+expect_failure "other version" "//conclusions:c0"
 require_matched=false
 
-# The version and the qualifiers of a key are optional.
+# The version and the qualifiers of a PURL are optional.
 write_manifest false "pkg:generic/dual"
 run_sbom --concluded-licenses "${TMP}/manifest.json"
-expect_success "key without a version"
+expect_success "PURL without a version"
 
 write_manifest false "pkg:generic/dual@1.0.0?arch=x86"
 run_sbom --concluded-licenses "${TMP}/manifest.json"
-expect_success "key with qualifiers"
+expect_success "PURL with qualifiers"
+
+# A vers range selects the versions of the package (dual is at 1.0.0).
+require_matched=true
+write_manifest false "pkg:generic/dual vers:semver/>=1.0.0|<2.0.0" "pkg:generic/root"
+run_sbom --concluded-licenses "${TMP}/manifest.json"
+expect_success "version within the vers range"
+
+write_manifest false "pkg:generic/dual vers:semver/>1.0.0" "pkg:generic/root"
+run_sbom --concluded-licenses "${TMP}/manifest.json"
+expect_failure "version outside the vers range" "//conclusions:c0"
+require_matched=false
+
+# Conclusions matching the same package are ambiguous.
+write_manifest false "pkg:generic/dual vers:semver/>=1.0.0" "pkg:generic/dual vers:semver/<2.0.0"
+run_sbom --concluded-licenses "${TMP}/manifest.json"
+expect_failure "overlapping conclusions" "//conclusions:c0, //conclusions:c1 all match 'pkg:generic/dual@1.0.0'"
+
+# Invalid conclusions name their target.
+write_manifest false "pkg:generic/dual@1.0.0 vers:semver/>=1.0.0"
+run_sbom --concluded-licenses "${TMP}/manifest.json"
+expect_failure "version and vers" "//conclusions:c0: PURL 'pkg:generic/dual@1.0.0' must not have a version when \`vers\` is set"
+
+write_manifest false "pkg:generic/dual vers:semver/1.0"
+run_sbom --concluded-licenses "${TMP}/manifest.json"
+expect_failure "invalid vers" "//conclusions:c0: invalid vers 'vers:semver/1.0'"
 
 # Choices left unresolved.
 write_manifest true

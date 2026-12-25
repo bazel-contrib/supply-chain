@@ -7,6 +7,7 @@ load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("@supply_chain_tools//sbom:cyclonedx.bzl", "cyclonedx")
+load("@supply_chain_tools//sbom:license_conclusion.bzl", "license_conclusion")
 load("@supply_chain_tools//sbom:sbom.bzl", "sbom")
 load("@supply_chain_tools//sbom:spdx.bzl", "spdx")
 load(":expected_failure.bzl", "cyclonedx_expected_failure", "spdx_expected_failure")
@@ -393,7 +394,7 @@ CYCLONEDX_LICENSES = "[.metadata.component, .components[]] | map({purl, licenses
 #   `- libfoo_arm64     LGPL-2.1-only OR MIT   pkg:deb/debian/libfoo@1.0?arch=arm64
 #
 # The two libfoo packages only differ by their qualifiers, so one conclusion
-# for pkg:deb/debian/libfoo@1.0 applies to both.
+# for pkg:deb/debian/libfoo applies to both.
 
 [
     [
@@ -426,27 +427,69 @@ CYCLONEDX_LICENSES = "[.metadata.component, .components[]] | map({purl, licenses
 ]
 
 license(
-    name = "dual_conclusion",
+    name = "mit",
     kind = "@package_metadata//licenses/spdx:MIT",
     tags = ["manual"],
 )
 
 license(
-    name = "transitive_conclusion",
+    name = "apache_llvm",
     expression = "Apache-2.0 WITH LLVM-exception",
     tags = ["manual"],
 )
 
+# By range of versions.
+license_conclusion(
+    name = "dual_conclusion",
+    license = ":mit",
+    purl = "pkg:generic/dual",
+    tags = ["manual"],
+    vers = "vers:semver/>=1.0.0|<2.0.0",
+)
+
+# By exact version.
+license_conclusion(
+    name = "transitive_conclusion",
+    license = ":apache_llvm",
+    purl = "pkg:generic/transitive@1.0.0",
+    tags = ["manual"],
+)
+
+# Applies to the packages of every arch.
+license_conclusion(
+    name = "libfoo_conclusion",
+    license = ":mit",
+    purl = "pkg:deb/debian/libfoo",
+    tags = ["manual"],
+    vers = "vers:intdot/>=1.0|<2.0",
+)
+
+# Shared lists may have conclusions for packages that are not in this SBOM, or
+# for versions that this SBOM does not have.
+license_conclusion(
+    name = "not_in_this_sbom_conclusion",
+    license = ":mit",
+    purl = "pkg:generic/not_in_this_sbom",
+    tags = ["manual"],
+)
+
+license_conclusion(
+    name = "untouched_other_versions_conclusion",
+    license = ":mit",
+    purl = "pkg:generic/untouched",
+    tags = ["manual"],
+    vers = "vers:semver/<1.0.0|>=2.0.0",
+)
+
 sbom(
     name = "concluded_sbom",
-    concluded_licenses = {
-        "pkg:generic/dual@1.0.0": ":dual_conclusion",
-        "pkg:generic/transitive@1.0.0": ":transitive_conclusion",
-        # Shared lists may have entries for packages that are not in this SBOM.
-        "pkg:generic/not_in_this_sbom@1.0.0": ":dual_conclusion",
-        # Applies to the packages of every arch.
-        "pkg:deb/debian/libfoo@1.0": ":dual_conclusion",
-    },
+    concluded_licenses = [
+        ":dual_conclusion",
+        ":transitive_conclusion",
+        ":libfoo_conclusion",
+        ":not_in_this_sbom_conclusion",
+        ":untouched_other_versions_conclusion",
+    ],
     tags = ["manual"],
     target = ":root",
 )
@@ -504,9 +547,7 @@ cyclonedx(
 # requirements do not fail the build.
 sbom(
     name = "strict_sbom",
-    concluded_licenses = {
-        "pkg:generic/dual@1.0.0": ":dual_conclusion",
-    },
+    concluded_licenses = [":dual_conclusion"],
     require_matched_concluded_licenses = True,
     require_resolved_choices = True,
     tags = ["manual"],

@@ -5,45 +5,53 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 
 	supplychain "github.com/bazel-contrib/supply-chain/lib/supplychain-go"
+	"github.com/bazel-contrib/supply-chain/lib/supplychain-go/internal/vers"
 	"github.com/package-url/packageurl-go"
 )
 
-// ConcludedLicenses holds the concluded licenses that override the declared
-// license of packages, keyed by PURL (type, namespace, name and optional version only). A key
-// without version applies to every version without a more specific key.
+// ConcludedLicenses holds the license conclusions that override the declared
+// license of packages. Each conclusion applies to the packages that its PURL
+// and its vers range match.
 //
 // A nil *ConcludedLicenses is valid and overrides nothing.
 type ConcludedLicenses struct {
-	licenses               map[string]*concludedLicense
+	conclusions            []*conclusion
 	used                   map[string]bool
 	requireResolvedChoices bool
 	requireMatched         bool
 }
 
-type concludedLicense struct {
-	key       string
+type conclusion struct {
+	label     string
 	purl      packageurl.PackageURL
+	versions  *vers.Range
 	path      string
 	attribute *supplychain.LicenseAttribute
 }
 
-// concludedLicensesFile is written by the `sbom` rule. Licenses maps a PURL to
-// the path of a license attribute file.
+// concludedLicensesFile is written by the `sbom` rule.
 type concludedLicensesFile struct {
-	Licenses               map[string]string `json:"licenses"`
-	RequireResolvedChoices bool              `json:"require_resolved_choices"`
-	RequireMatched         bool              `json:"require_matched_concluded_licenses"`
+	Conclusions            []conclusionFile `json:"conclusions"`
+	RequireResolvedChoices bool             `json:"require_resolved_choices"`
+	RequireMatched         bool             `json:"require_matched_concluded_licenses"`
+}
+
+// conclusionFile is a `license_conclusion` target. License is the path of a
+// license attribute file.
+type conclusionFile struct {
+	Label   string `json:"label"`
+	PURL    string `json:"purl"`
+	Vers    string `json:"vers,omitempty"`
+	License string `json:"license"`
 }
 
 // LoadConcludedLicenses reads the concluded licenses manifest at path. An
 // empty path yields no overrides.
 func LoadConcludedLicenses(path string) (*ConcludedLicenses, error) {
-	c := &ConcludedLicenses{
-		licenses: map[string]*concludedLicense{},
-		used:     map[string]bool{},
-	}
+	c := &ConcludedLicenses{used: map[string]bool{}}
 	if path == "" {
 		return c, nil
 	}
@@ -59,20 +67,22 @@ func LoadConcludedLicenses(path string) (*ConcludedLicenses, error) {
 	c.requireResolvedChoices = file.RequireResolvedChoices
 	c.requireMatched = file.RequireMatched
 
-	for rawPURL, attributePath := range file.Licenses {
-		purl, err := parseConcludedPURL(rawPURL)
+	for _, entry := range file.Conclusions {
+		purl, versions, err := ParseConclusionTarget(entry.PURL, entry.Vers)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%s: %w", entry.Label, err)
 		}
-		key := purl.ToString()
-		if _, ok := c.licenses[key]; ok {
-			return nil, fmt.Errorf("concluded license for '%s' is declared more than once", key)
-		}
-		attribute, err := ReadLicenseAttribute(attributePath)
+		attribute, err := ReadLicenseAttribute(entry.License)
 		if err != nil {
-			return nil, fmt.Errorf("reading concluded license of '%s': %w", rawPURL, err)
+			return nil, fmt.Errorf("reading concluded license of %s: %w", entry.Label, err)
 		}
-		c.licenses[key] = &concludedLicense{key: key, purl: purl, path: attributePath, attribute: attribute}
+		c.conclusions = append(c.conclusions, &conclusion{
+			label:     entry.Label,
+			purl:      purl,
+			versions:  versions,
+			path:      entry.License,
+			attribute: attribute,
+		})
 	}
 	return c, nil
 }
@@ -87,89 +97,86 @@ func ReadLicenseAttribute(path string) (*supplychain.LicenseAttribute, error) {
 	return supplychain.LicenseAttributeDescriptor.Parser(f)
 }
 
-// ParseConcludedKey validates a PURL used to key a concluded license and
-// returns its canonical form. The version and the qualifiers are optional and
-// match any value when left out. Subpaths are rejected.
-func ParseConcludedKey(raw string) (string, error) {
-	purl, err := parseConcludedPURL(raw)
+// ParseConclusionTarget validates the PURL and the optional vers range of a
+// license conclusion. The version and the qualifiers of the PURL are optional
+// and match any value when left out. Subpaths are rejected, and so is a
+// version together with a vers range, which would say the same thing twice.
+func ParseConclusionTarget(rawPURL, rawVers string) (packageurl.PackageURL, *vers.Range, error) {
+	purl, err := packageurl.FromString(rawPURL)
 	if err != nil {
-		return "", err
-	}
-	return purl.ToString(), nil
-}
-
-func parseConcludedPURL(raw string) (packageurl.PackageURL, error) {
-	purl, err := packageurl.FromString(raw)
-	if err != nil {
-		return packageurl.PackageURL{}, fmt.Errorf("invalid PURL '%s' for a concluded license: %w", raw, err)
+		return packageurl.PackageURL{}, nil, fmt.Errorf("invalid PURL '%s': %w", rawPURL, err)
 	}
 	if purl.Subpath != "" {
-		return packageurl.PackageURL{}, fmt.Errorf("PURL '%s' for a concluded license must not have a subpath", raw)
+		return packageurl.PackageURL{}, nil, fmt.Errorf("PURL '%s' must not have a subpath", rawPURL)
 	}
 	if err := purl.Qualifiers.Normalize(); err != nil {
-		return packageurl.PackageURL{}, fmt.Errorf("invalid PURL '%s' for a concluded license: %w", raw, err)
+		return packageurl.PackageURL{}, nil, fmt.Errorf("invalid PURL '%s': %w", rawPURL, err)
 	}
-	return purl, nil
+	if rawVers == "" {
+		return purl, nil, nil
+	}
+	if purl.Version != "" {
+		return packageurl.PackageURL{}, nil, fmt.Errorf("PURL '%s' must not have a version when `vers` is set", rawPURL)
+	}
+	versions, err := vers.Parse(rawVers)
+	if err != nil {
+		return packageurl.PackageURL{}, nil, fmt.Errorf("invalid vers '%s': %w", rawVers, err)
+	}
+	return purl, versions, nil
 }
 
-// matches reports whether the concluded license applies to the package: type,
-// namespace and name are equal, and the version and qualifiers of the key, if
-// any, are those of the package.
-func (l *concludedLicense) matches(pkg packageurl.PackageURL) bool {
+// matches reports whether the conclusion applies to the package: type,
+// namespace and name are equal, the qualifiers of the PURL, if any, are those
+// of the package, and its version is the version of the PURL or within the
+// vers range. A package without a version is only within a range of all versions.
+func (l *conclusion) matches(pkg packageurl.PackageURL) (bool, error) {
 	if l.purl.Type != pkg.Type || l.purl.Namespace != pkg.Namespace || l.purl.Name != pkg.Name {
-		return false
-	}
-	if l.purl.Version != "" && l.purl.Version != pkg.Version {
-		return false
+		return false, nil
 	}
 	have := pkg.Qualifiers.Map()
 	for _, q := range l.purl.Qualifiers {
 		if v, ok := have[q.Key]; !ok || v != q.Value {
-			return false
+			return false, nil
 		}
 	}
-	return true
+	if l.versions != nil {
+		if pkg.Version == "" {
+			return l.versions.MatchesAnyVersion(), nil
+		}
+		ok, err := l.versions.Contains(pkg.Version)
+		if err != nil {
+			return false, fmt.Errorf("version '%s' of '%s' cannot be matched against the vers range of %s: %w", pkg.Version, pkg.ToString(), l.label, err)
+		}
+		return ok, nil
+	}
+	return l.purl.Version == "" || l.purl.Version == pkg.Version, nil
 }
 
-// specificity orders matching keys: a version outweighs any number of qualifiers.
-func (l *concludedLicense) specificity() (int, int) {
-	version := 0
-	if l.purl.Version != "" {
-		version = 1
-	}
-	return version, len(l.purl.Qualifiers)
-}
-
-// find returns the most specific concluded license matching the package. Keys
-// that match with the same specificity are ambiguous.
-func (c *ConcludedLicenses) find(pkg packageurl.PackageURL) (*concludedLicense, error) {
-	var best *concludedLicense
-	var tied []string
-	for _, l := range c.licenses {
-		if !l.matches(pkg) {
-			continue
+// find returns the conclusion matching the package. Several matching
+// conclusions are ambiguous.
+func (c *ConcludedLicenses) find(pkg packageurl.PackageURL) (*conclusion, error) {
+	var matching []*conclusion
+	for _, l := range c.conclusions {
+		ok, err := l.matches(pkg)
+		if err != nil {
+			return nil, err
 		}
-		if best == nil {
-			best = l
-			continue
-		}
-		bv, bq := best.specificity()
-		lv, lq := l.specificity()
-		switch {
-		case lv > bv || (lv == bv && lq > bq):
-			best, tied = l, nil
-		case lv == bv && lq == bq:
-			if tied == nil {
-				tied = []string{best.key}
-			}
-			tied = append(tied, l.key)
+		if ok {
+			matching = append(matching, l)
 		}
 	}
-	if tied != nil {
-		sort.Strings(tied)
-		return nil, fmt.Errorf("concluded licenses %v are equally specific for '%s'", tied, pkg.ToString())
+	switch len(matching) {
+	case 0:
+		return nil, nil
+	case 1:
+		return matching[0], nil
 	}
-	return best, nil
+	labels := make([]string, len(matching))
+	for i, l := range matching {
+		labels[i] = l.label
+	}
+	sort.Strings(labels)
+	return nil, fmt.Errorf("license conclusions %s all match '%s'", strings.Join(labels, ", "), pkg.ToString())
 }
 
 // Apply sets `ConcludedLicenseFile` on the nodes of the classifications whose
@@ -215,7 +222,7 @@ func (c *ConcludedLicenses) apply(node *NodeConfig) error {
 		return fmt.Errorf("%s: %w", node.Label, err)
 	}
 	if override != nil {
-		c.used[override.key] = true
+		c.used[override.label] = true
 		node.ConcludedLicenseFile = override.path
 		effective = override.attribute
 	}
@@ -224,23 +231,23 @@ func (c *ConcludedLicenses) apply(node *NodeConfig) error {
 
 // unused fails if the manifest requires every concluded license to match a
 // package of the SBOM and some did not, which typically means a stale or
-// mistyped PURL. Otherwise they are ignored, so that one list of concluded
+// mistyped PURL or vers. Otherwise they are ignored, so that one list of concluded
 // licenses can be shared by many SBOMs.
 func (c *ConcludedLicenses) unused() error {
 	if !c.requireMatched {
 		return nil
 	}
 	var unused []string
-	for key := range c.licenses {
-		if !c.used[key] {
-			unused = append(unused, key)
+	for _, l := range c.conclusions {
+		if !c.used[l.label] {
+			unused = append(unused, l.label)
 		}
 	}
 	if len(unused) == 0 {
 		return nil
 	}
 	sort.Strings(unused)
-	return fmt.Errorf("concluded licenses do not match any package of the SBOM: %v", unused)
+	return fmt.Errorf("license conclusions do not match any package of the SBOM: %v", unused)
 }
 
 // checkResolved fails if the concluded license of a package still offers a

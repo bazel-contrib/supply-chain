@@ -15,7 +15,7 @@ load("//:license_json_test.bzl", "license_json_test")
 load("//:license_kind_test.bzl", "license_kind_test")
 load("//:multiple_attributes_test.bzl", "multiple_attributes_tests")
 load("//:purl_test.bzl", "purl_bazel_registry_test")
-load("//:sbom_concluded_licenses_test.bzl", "sbom_concluded_licenses_failure_test")
+load("//:sbom_concluded_licenses_test.bzl", "license_conclusion_failure_test")
 load("//:spdx_alias_test.bzl", "spdx_alias_test")
 
 package_metadata(
@@ -588,14 +588,35 @@ license_json_test(
     license = ":nested_text_parent",
 )
 
-sbom_concluded_licenses_failure_test(
-    name = "sbom_concluded_licenses_not_a_purl_test",
-    message = "'acme/lib@1.0.0' in `concluded_licenses` is not a valid key",
+license_conclusion_failure_test(
+    name = "license_conclusion_not_a_purl_test",
+    message = "`purl` 'acme/lib@1.0.0' is not valid",
     purl = "acme/lib@1.0.0",
 )
 
-sbom_concluded_licenses_failure_test(
-    name = "sbom_concluded_licenses_subpath_test",
-    message = "'pkg:maven/org.acme/lib@1.0.0#sub' in `concluded_licenses` is not a valid key",
+license_conclusion_failure_test(
+    name = "license_conclusion_subpath_test",
+    message = "`purl` 'pkg:maven/org.acme/lib@1.0.0#sub' must not have a subpath",
     purl = "pkg:maven/org.acme/lib@1.0.0#sub",
+)
+
+license_conclusion_failure_test(
+    name = "license_conclusion_version_and_vers_test",
+    message = "`purl` 'pkg:maven/org.acme/lib@1.0.0' must not have a version when `vers` is set",
+    purl = "pkg:maven/org.acme/lib@1.0.0",
+    vers = "vers:semver/>=1.0.0",
+)
+
+license_conclusion_failure_test(
+    name = "license_conclusion_invalid_vers_test",
+    message = "`vers` 'vers:semver/>=2.0.0|<1.0.0' is not valid: constraints are not sorted by version",
+    purl = "pkg:maven/org.acme/lib",
+    vers = "vers:semver/>=2.0.0|<1.0.0",
+)
+
+license_conclusion_failure_test(
+    name = "license_conclusion_unsupported_vers_type_test",
+    message = "`vers` 'vers:maven/>=1.0' is not valid: unsupported type 'maven'",
+    purl = "pkg:maven/org.acme/lib",
+    vers = "vers:maven/>=1.0",
 )

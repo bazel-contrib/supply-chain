@@ -472,14 +472,18 @@ func TestGenerateBOM_FailsOnDistinctMetadataWithTheSamePURL(t *testing.T) {
 
 func writeConcluded(t *testing.T, dir string, requireResolved bool, licenses map[string]string) *sbom.ConcludedLicenses {
 	t.Helper()
-	entries := map[string]string{}
+	var entries []map[string]string
 	for purl, licenseJSON := range licenses {
 		path := filepath.Join(dir, fmt.Sprintf("concluded-%d.json", len(entries)))
 		require.NoError(t, os.WriteFile(path, []byte(licenseJSON), 0o644))
-		entries[purl] = path
+		entries = append(entries, map[string]string{
+			"label":   fmt.Sprintf("//conclusions:c%d", len(entries)),
+			"purl":    purl,
+			"license": path,
+		})
 	}
 	manifest, err := json.Marshal(map[string]any{
-		"licenses":                 entries,
+		"conclusions":              entries,
 		"require_resolved_choices": requireResolved,
 	})
 	require.NoError(t, err)

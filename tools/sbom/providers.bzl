@@ -11,3 +11,14 @@ SbomInfo = provider(
         "classifications": "File: The SBOM classifications JSON from cmd/sbom",
     },
 )
+
+LicenseConclusionInfo = provider(
+    doc = "A license concluded for the packages that match a PURL and a vers range.",
+    fields = {
+        "label": "Label: The `license_conclusion` target.",
+        "purl": "string: The PURL of the packages, without version and subpath.",
+        "vers": "string: The vers range of the versions of the packages, or empty for any version.",
+        "license": "string: The path of the license attribute file.",
+        "files": "depset of File: The files that `license` refers to.",
+    },
+)

@@ -13,6 +13,7 @@ go_library(
     visibility = ["//:__subpackages__"],
     deps = [
         "//:supplychain-go",
+        "//internal/vers",
         "@com_github_package_url_packageurl_go//:packageurl-go",
         "@rules_go//go/runfiles",
     ],
