@@ -522,6 +522,10 @@ func licensesOf(attribute *supplychain.LicenseAttribute, acknowledgement cdx.Lic
 // `scope` is a prefix of the `bom-ref`s, which tells the references of the
 // declared licenses of a component, kept as evidence, from those of its
 // reported licenses when both have the same license identifier.
+//
+// The XML encoder of cyclonedx-go does not write the `bom-ref` of an
+// expression detail, so in the XML format the subject of these annotations does
+// not resolve. The JSON format keeps it.
 func annotateLicenseCopyrights(scope, componentRef string, attribute *supplychain.LicenseAttribute, licenses *cdx.Licenses) []cdx.Annotation {
 	if attribute == nil || licenses == nil || len(*licenses) != 1 || (*licenses)[0].ExpressionDetails == nil {
 		return nil
