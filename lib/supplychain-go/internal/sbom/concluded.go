@@ -68,7 +68,12 @@ func LoadConcludedLicenses(path string) (*ConcludedLicenses, error) {
 	c.requireResolvedChoices = file.RequireResolvedChoices
 	c.requireMatched = file.RequireMatched
 
+	labels := map[string]bool{}
 	for _, entry := range file.Conclusions {
+		if labels[entry.Label] {
+			return nil, fmt.Errorf("the label %s is used by more than one license conclusion", entry.Label)
+		}
+		labels[entry.Label] = true
 		purl, versions, err := ParseConclusionTarget(entry.PURL, entry.Vers)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", entry.Label, err)
@@ -184,7 +189,18 @@ func (c *ConcludedLicenses) find(pkg packageurl.PackageURL) (*conclusion, error)
 // PURL has a concluded license, so that SBOM generators only have to prefer it
 // over the declared license. It fails on overrides that match no node, and on
 // choices left unresolved when the manifest requires them to be resolved.
+//
+// Only the conclusions of the manifest are applied: a conclusion that the graph
+// already carries is dropped, and so is any when there is no manifest.
 func (c *ConcludedLicenses) Apply(classifications *Classifications) error {
+	if classifications.RootComponent != nil {
+		classifications.RootComponent.ConcludedLicenseFile = ""
+	}
+	for _, nodes := range [][]NodeConfig{classifications.Dependencies.Direct, classifications.Dependencies.Transitive} {
+		for i := range nodes {
+			nodes[i].ConcludedLicenseFile = ""
+		}
+	}
 	if c == nil {
 		return nil
 	}

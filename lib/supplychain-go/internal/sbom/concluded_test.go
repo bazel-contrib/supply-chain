@@ -446,3 +446,37 @@ func TestParseConclusionTargetPURL(t *testing.T) {
 		assert.Error(t, err, key)
 	}
 }
+
+func TestConcludedLicensesDuplicateLabelsFail(t *testing.T) {
+	dir := t.TempDir()
+	license := write(t, dir, "license.json", mitLicense)
+	data := `{"conclusions":[
+		{"label":"//c:a","purl":"pkg:generic/a@1","license":"` + license + `"},
+		{"label":"//c:a","purl":"pkg:generic/b@1","license":"` + license + `"}]}`
+	_, err := sbom.LoadConcludedLicenses(write(t, dir, "manifest.json", data))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "//c:a is used by more than one license conclusion")
+}
+
+// Only the manifest concludes licenses: a conclusion that the graph carries is
+// dropped, whether there is a manifest or not.
+func TestApplyDropsConclusionsOfTheGraph(t *testing.T) {
+	dir := t.TempDir()
+	carried := write(t, dir, "carried.json", mitLicense)
+	for name, c := range map[string]*sbom.ConcludedLicenses{
+		"no manifest": nil,
+		"no match":    load(t, []conclusion{{purl: "pkg:generic/other@1", license: mitLicense}}, false),
+	} {
+		node := pkg(t, dir, "lib", "1.0", mitLicense)
+		node.ConcludedLicenseFile = carried
+		root := pkg(t, dir, "root", "1.0", mitLicense)
+		root.ConcludedLicenseFile = carried
+		classifications := sbom.Classifications{
+			RootComponent: &root,
+			Dependencies:  sbom.DependencyNodes{Direct: []sbom.NodeConfig{node}},
+		}
+		require.NoError(t, c.Apply(&classifications), name)
+		assert.Empty(t, classifications.RootComponent.ConcludedLicenseFile, name)
+		assert.Empty(t, classifications.Dependencies.Direct[0].ConcludedLicenseFile, name)
+	}
+}
