@@ -124,8 +124,9 @@ no longer match.
 
 The declared license of the package is kept as is: SPDX reports it as the declared
 license and the override as the concluded license, and CycloneDX reports the override
-as the license of the component and the declared license as evidence. Packages that are
-not overridden conclude to their declared license.
+as the license of the component and the declared license as evidence. SPDX has no
+concluded license for the packages that are not overridden, and CycloneDX reports their
+declared license as the license of the component.
 
 Conclusions that do not match any package of the SBOM are ignored, so that one list can be
 shared by many SBOMs. See `require_matched_concluded_licenses`.""",

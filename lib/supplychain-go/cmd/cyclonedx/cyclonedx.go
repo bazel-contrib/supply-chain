@@ -214,6 +214,7 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 		// The license that the component reports: its concluded license if it
 		// has one, its declared license otherwise.
 		reportedLicense := licenseAttribute
+		var declaredAnnotations []cdx.Annotation
 		if node.ConcludedLicenseFile != "" {
 			override, err := sbom.ReadLicenseAttribute(node.ConcludedLicenseFile)
 			if err != nil {
@@ -230,6 +231,7 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 			}
 			if declared != nil {
 				component.Evidence = &cdx.Evidence{Licenses: declared}
+				declaredAnnotations = annotateLicenseCopyrights("declared-", bomRef, licenseAttribute, declared)
 			}
 		} else {
 			component.Licenses, err = licensesOf(licenseAttribute, "")
@@ -237,7 +239,8 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 				return cdx.Component{}, nil, fmt.Errorf("error reading the license texts of %s: %w", node.Label, err)
 			}
 		}
-		componentAnnotations := annotateLicenseCopyrights(bomRef, reportedLicense, component.Licenses)
+		componentAnnotations := annotateLicenseCopyrights("", bomRef, reportedLicense, component.Licenses)
+		componentAnnotations = append(componentAnnotations, declaredAnnotations...)
 
 		integrity, err := supplychain.GetIntegrityAttribute(pkgMetadata)
 		if err != nil {
@@ -293,7 +296,7 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 		if err != nil {
 			return cdx.Component{}, nil, fmt.Errorf("error reading copyright notice of %s: %w", node.Label, err)
 		}
-		component.Copyright = supplychain.AggregateCopyrightText(copyrightAttribute, reportedLicense)
+		component.Copyright = supplychain.AggregateCopyrightText(copyrightAttribute, licenseAttribute, reportedLicense)
 		if copyrightAttribute != nil {
 			// The `copyright` is a single string: the notices are also
 			// properties, one each, so that they stay separate.
@@ -515,7 +518,11 @@ func licensesOf(attribute *supplychain.LicenseAttribute, acknowledgement cdx.Lic
 // `copyright:<component>:<license>:<n>`, tells it from other annotations. The licenses are those of the component `componentRef`, and the
 // notices of a single license are properties of its license object instead.
 // The timestamp of the annotations is set by the caller.
-func annotateLicenseCopyrights(componentRef string, attribute *supplychain.LicenseAttribute, licenses *cdx.Licenses) []cdx.Annotation {
+//
+// `scope` is a prefix of the `bom-ref`s, which tells the references of the
+// declared licenses of a component, kept as evidence, from those of its
+// reported licenses when both have the same license identifier.
+func annotateLicenseCopyrights(scope, componentRef string, attribute *supplychain.LicenseAttribute, licenses *cdx.Licenses) []cdx.Annotation {
 	if attribute == nil || licenses == nil || len(*licenses) != 1 || (*licenses)[0].ExpressionDetails == nil {
 		return nil
 	}
@@ -530,14 +537,14 @@ func annotateLicenseCopyrights(componentRef string, attribute *supplychain.Licen
 			if id != c.License && id != c.License+"+" {
 				continue
 			}
-			ref := "license:" + componentRef + ":" + id
+			ref := scope + "license:" + componentRef + ":" + id
 			details[i].BOMRef = ref
 			counts[id]++
 			subjects := []cdx.BOMReference{cdx.BOMReference(ref)}
 			annotations = append(annotations, cdx.Annotation{
 				// The annotation has no type, so its `bom-ref` marks it as the
 				// n-th copyright notice of a license of the component.
-				BOMRef:   fmt.Sprintf("copyright:%s:%s:%d", componentRef, id, counts[id]),
+				BOMRef:   fmt.Sprintf("%scopyright:%s:%s:%d", scope, componentRef, id, counts[id]),
 				Subjects: &subjects,
 				Annotator: &cdx.Annotator{Component: &cdx.Component{
 					Type: cdx.ComponentTypeApplication,

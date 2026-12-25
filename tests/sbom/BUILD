@@ -547,7 +547,11 @@ cyclonedx(
 # requirements do not fail the build.
 sbom(
     name = "strict_sbom",
-    concluded_licenses = [":dual_conclusion"],
+    concluded_licenses = [
+        ":dual_conclusion",
+        ":libfoo_conclusion",
+        ":transitive_conclusion",
+    ],
     require_matched_concluded_licenses = True,
     require_resolved_choices = True,
     tags = ["manual"],
@@ -564,6 +568,11 @@ concluded_licenses_manifest(
     name = "lenient_manifest",
     sbom = ":concluded_sbom",
     tags = ["manual"],
+)
+
+build_test(
+    name = "strict_sbom_test",
+    targets = [":strict_sbom"],
 )
 
 jq_test(

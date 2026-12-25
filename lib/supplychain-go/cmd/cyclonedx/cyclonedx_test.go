@@ -598,3 +598,43 @@ func TestGenerateBOMConcludedLicenses(t *testing.T) {
 	assert.Equal(t, &cdx.Licenses{{License: &cdx.License{ID: "MIT"}}}, components["untouched"].Licenses)
 	assert.Nil(t, components["untouched"].Evidence)
 }
+
+// The copyright notices of a declared license are not lost when a conclusion
+// replaces it: they stay in the copyright of the component, and are annotated
+// on the declared expression, apart from those of the concluded expression.
+func TestGenerateBOMConcludedLicenseKeepsDeclaredCopyrightNotices(t *testing.T) {
+	dir := t.TempDir()
+	dual := writePackage(t, dir, "dual", `{"label":"//dual:license","expression":{"operator":"OR","operands":[
+		{"kind":{"identifier":"Apache-2.0","name":"Apache","copyright":["Copyright © 2019 Apache authors"]}},
+		{"kind":{"identifier":"MIT","name":"MIT License","copyright":["Copyright © 2026 MIT authors"]}}]}}`)
+	concluded := writeConcluded(t, dir, false, map[string]string{
+		"pkg:generic/dual@1.0.0": `{"label":"//legal","expression":{"operator":"AND","operands":[
+			{"kind":{"identifier":"MIT","name":"MIT License","copyright":["Copyright © 2027 Legal"]}},
+			{"kind":{"identifier":"BSD-3-Clause","name":"BSD"}}]}}`,
+	})
+
+	bom, err := GenerateBOM(sbom.GraphConfig{}, applied(t, concluded, classify(dual)))
+	require.NoError(t, err)
+
+	component := (*bom.Components)[0]
+	assert.Equal(t,
+		"Copyright © 2019 Apache authors\nCopyright © 2026 MIT authors\nCopyright © 2027 Legal",
+		component.Copyright)
+
+	type note struct{ ref, subject, text string }
+	var got []note
+	for _, a := range *bom.Annotations {
+		got = append(got, note{a.BOMRef, string((*a.Subjects)[0]), a.Text})
+	}
+	assert.ElementsMatch(t, []note{
+		{"copyright:pkg:generic/dual@1.0.0:MIT:1", "license:pkg:generic/dual@1.0.0:MIT", "Copyright © 2027 Legal"},
+		{"declared-copyright:pkg:generic/dual@1.0.0:Apache-2.0:1", "declared-license:pkg:generic/dual@1.0.0:Apache-2.0", "Copyright © 2019 Apache authors"},
+		{"declared-copyright:pkg:generic/dual@1.0.0:MIT:1", "declared-license:pkg:generic/dual@1.0.0:MIT", "Copyright © 2026 MIT authors"},
+	}, got)
+
+	require.NotNil(t, component.Evidence)
+	details := *(*component.Evidence.Licenses)[0].ExpressionDetails
+	require.Len(t, details, 2)
+	assert.Equal(t, "declared-license:pkg:generic/dual@1.0.0:Apache-2.0", details[0].BOMRef)
+	assert.Equal(t, "declared-license:pkg:generic/dual@1.0.0:MIT", details[1].BOMRef)
+}
