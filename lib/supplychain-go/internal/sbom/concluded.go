@@ -49,12 +49,13 @@ type conclusionFile struct {
 }
 
 // LoadConcludedLicenses reads the concluded licenses manifest at path. An
-// empty path yields no overrides.
+// empty path yields no overrides, and no package metadata is read when they
+// are applied.
 func LoadConcludedLicenses(path string) (*ConcludedLicenses, error) {
-	c := &ConcludedLicenses{used: map[string]bool{}}
 	if path == "" {
-		return c, nil
+		return nil, nil
 	}
+	c := &ConcludedLicenses{used: map[string]bool{}}
 
 	data, err := os.ReadFile(path)
 	if err != nil {

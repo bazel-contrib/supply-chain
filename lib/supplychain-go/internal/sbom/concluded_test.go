@@ -115,9 +115,12 @@ func TestApplyNoOverrides(t *testing.T) {
 		assert.Empty(t, classifications.Dependencies.Direct[0].ConcludedLicenseFile)
 	}
 
+	// Without a manifest, the package metadata is not even read: a graph can be
+	// classified before the files it references are staged.
 	empty, err := sbom.LoadConcludedLicenses("")
 	require.NoError(t, err)
-	assert.NoError(t, empty.Apply(&sbom.Classifications{}))
+	missing := sbom.NodeConfig{Label: "//missing", MetadataFile: filepath.Join(dir, "missing.json")}
+	assert.NoError(t, empty.Apply(&sbom.Classifications{Dependencies: sbom.DependencyNodes{Direct: []sbom.NodeConfig{missing}}}))
 }
 
 func TestApplyUnmatched(t *testing.T) {
