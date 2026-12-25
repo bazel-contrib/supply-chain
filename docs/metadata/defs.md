@@ -588,3 +588,59 @@ A tuple of (purl_components, error). On success, error is `None` and
   describing why `value` is not a valid PURL.
 
 
+<a id="purl.vers.contains"></a>
+
+## purl.vers.contains
+
+<pre>
+load("@package_metadata//:defs.bzl", "purl")
+
+purl.vers.contains(<a href="#purl.vers.contains-vers">vers</a>, <a href="#purl.vers.contains-version">version</a>)
+</pre>
+
+Tells whether a version is within a vers range.
+
+**PARAMETERS**
+
+
+| Name  | Description | Default Value |
+| :------------- | :------------- | :------------- |
+| <a id="purl.vers.contains-vers"></a>vers |  The range, see `parse`.   |  none |
+| <a id="purl.vers.contains-version"></a>version |  The version to test, as it appears in a purl (decoded).   |  none |
+
+**RETURNS**
+
+A tuple of (matches, error). On success, error is None.
+
+
+<a id="purl.vers.parse"></a>
+
+## purl.vers.parse
+
+<pre>
+load("@package_metadata//:defs.bzl", "purl")
+
+purl.vers.parse(<a href="#purl.vers.parse-vers">vers</a>)
+</pre>
+
+Parses and validates a vers range.
+
+The range must be canonical: constraints are sorted by version, versions are
+unique, and no whitespace or explicit '=' is present.
+
+
+**PARAMETERS**
+
+
+| Name  | Description | Default Value |
+| :------------- | :------------- | :------------- |
+| <a id="purl.vers.parse-vers"></a>vers |  The range, e.g. `vers:semver/>=1.0.0\|<2.0.0`.   |  none |
+
+**RETURNS**
+
+A tuple of (range, error). On success, error is None and range is a
+  struct with `type` and `constraints`, a list of `(comparator, version)`
+  tuples where the comparator is one of `=`, `!=`, `<`, `<=`, `>`, `>=`
+  or `*`, and the version is percent-decoded.
+
+
