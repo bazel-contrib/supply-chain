@@ -2,6 +2,7 @@
 
 load("//purl/private:builder.bzl", "builder")
 load("//purl/private:parser.bzl", "parse")
+load("//purl/private/vers:vers.bzl", "vers")
 
 visibility("public")
 
@@ -55,4 +56,5 @@ purl = struct(
     builder = builder,
     bazel = _bazel,
     parse = parse,
+    vers = vers,
 )
