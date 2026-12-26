@@ -100,13 +100,15 @@ def integrity(
     them to the format they produce, and may drop algorithms they do not support.
 
     `md5` and `sha1` are not SRI algorithms (SRI defines `sha256`, `sha384` and
-    `sha512`) and they are weak against collisions. They are accepted because
-    the tool that consumes an SBOM may only be able to match those. For
-    example, Dependency-Track's integrity verification compares the hashes of a
-    component with the ones its package repository publishes, and for Maven
-    that is the SHA-1, for npm the SHA-1 and SHA-512, and for PyPI the MD5 and
-    SHA-256. A Maven package declared with only a `sha256` is not verified.
-    Declare them next to a stronger algorithm, not instead of it.
+    `sha512`) and they are weak against collisions. They are accepted because the
+    tools that consume an SBOM decide which hashes they can use, and some can only
+    match the ones a package repository publishes, which for some ecosystems are
+    `md5` or `sha1`. Dependency-Track is one such tool: its integrity verification
+    compares the hashes of a component with the ones its package repository
+    publishes, which it reads as the SHA-1 for Maven, the SHA-1 and SHA-512 for
+    npm, and the MD5 and SHA-256 for PyPI, so a Maven package declared with only a
+    `sha256` is not verified. Declare them next to a stronger algorithm, not
+    instead of it.
 
     Entries are assumed to be UTF-8 encoded. Tools for building SBOMs presume
     that.
