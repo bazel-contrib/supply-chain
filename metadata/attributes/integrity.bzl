@@ -84,9 +84,10 @@ def integrity(
     Each integrity is a Subresource Integrity (SRI) string: the hash algorithm
     name, a dash, then the base64-encoded digest, e.g. `sha256-<base64 digest>`.
     The macro splits each of them into the algorithm and the digest, and declares
-    a [hash](hash.md) target for it, named `<name>.<algorithm>` (followed by
-    `.2`, `.3`, ... for an algorithm that is listed more than once). The digest
-    is converted to hexadecimal.
+    a [hash](hash.md) target for it, named `<name>.<algorithm>`. The digest is
+    converted to hexadecimal. An algorithm listed twice with the same digest is
+    declared once; with different digests, the build fails, since a package has a
+    single digest per algorithm.
 
     There is no target named `name`. The macro returns the labels of the `hash`
     targets it declares, to pass to the `attributes` of a `package_metadata`
@@ -142,17 +143,20 @@ def integrity(
         fail("values must contain at least one entry")
 
     labels = []
-    declared = {}
+    digests = {}
     for value in values:
         algorithm, digest = _parse(value)
-        declared[algorithm] = declared.get(algorithm, 0) + 1
+        digest = _to_hex(digest)
+        if algorithm in digests:
+            if digests[algorithm] != digest:
+                fail("integrity lists {} with different digests: {} and {}".format(algorithm, digests[algorithm], digest))
+            continue
+        digests[algorithm] = digest
         target = "{}.{}".format(name, algorithm)
-        if declared[algorithm] > 1:
-            target += ".{}".format(declared[algorithm])
         _hash(
             name = target,
             algorithm = algorithm,
-            digest = _to_hex(digest),
+            digest = digest,
             tags = tags,
             visibility = visibility,
         )

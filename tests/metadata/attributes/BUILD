@@ -93,9 +93,9 @@ load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
     )
 ]
 
-# An uppercase algorithm is written in lowercase, an algorithm listed twice
-# gets a numbered name, the URL-safe alphabet and the SRI options are accepted,
-# and an algorithm that is not known is declared as well.
+# An uppercase algorithm is written in lowercase, the URL-safe alphabet and the
+# SRI options are accepted, an algorithm that is not known is declared as well,
+# and an algorithm listed twice with the same digest is declared once.
 [
     diff_test(
         name = "{}.test".format(target.removeprefix(":")),
@@ -105,8 +105,8 @@ load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
     for target in integrity(
         name = "integrity.valid-2",
         values = [
-            "SHA256-EbbT7lVO7feSmZBamPm5oE5JghC1nxUJTJFskdFQ51Q=",
-            "sha256--_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_8=?opt=1",
+            "SHA256--_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_8=?opt=1",
+            "sha256-+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/8=",
             "blake3-AAECAwQFBgcICQoLDA0ODw==",
         ],
     )

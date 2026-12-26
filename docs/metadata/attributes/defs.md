@@ -345,9 +345,10 @@ Legacy macro for declaring the integrity of a package or target. Use `hash`.
 Each integrity is a Subresource Integrity (SRI) string: the hash algorithm
 name, a dash, then the base64-encoded digest, e.g. `sha256-<base64 digest>`.
 The macro splits each of them into the algorithm and the digest, and declares
-a [hash](hash.md) target for it, named `<name>.<algorithm>` (followed by
-`.2`, `.3`, ... for an algorithm that is listed more than once). The digest
-is converted to hexadecimal.
+a [hash](hash.md) target for it, named `<name>.<algorithm>`. The digest is
+converted to hexadecimal. An algorithm listed twice with the same digest is
+declared once; with different digests, the build fails, since a package has a
+single digest per algorithm.
 
 There is no target named `name`. The macro returns the labels of the `hash`
 targets it declares, to pass to the `attributes` of a `package_metadata`

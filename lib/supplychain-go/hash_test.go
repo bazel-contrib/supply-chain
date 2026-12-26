@@ -65,6 +65,17 @@ func TestGetChecksums(t *testing.T) {
 		{Algorithm: "sha512", Hex: strings.Repeat("00", 64)},
 	}, checksums)
 
+	// An algorithm cannot have two digests.
+	conflicting := write("conflict.json", `{"algorithm":"sha1","digest":"`+strings.Repeat("00", 20)+`"}`)
+	m, err = ReadPackageMetadata(strings.NewReader(`{
+		"label": "//:pkg",
+		"purl": "pkg:generic/pkg@1",
+		"attributes": {"` + HashAttributeKind + `": ["` + sha1 + `", "` + conflicting + `"]}
+	}`))
+	require.NoError(t, err)
+	_, err = GetChecksums(m)
+	assert.ErrorContains(t, err, "sha1 has two different digests")
+
 	none, err := ReadPackageMetadata(strings.NewReader(`{"label": "//:pkg", "purl": "pkg:generic/pkg@1", "attributes": {}}`))
 	require.NoError(t, err)
 	checksums, err = GetChecksums(none)

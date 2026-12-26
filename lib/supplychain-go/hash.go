@@ -53,7 +53,8 @@ func GetHashAttributes(m PackageMetadata) ([]*HashAttribute, error) {
 
 // GetChecksums returns the checksums of the `PackageMetadata`: the hash
 // attributes in declaration order, then the entries of the legacy integrity
-// attribute. A checksum that is declared twice is returned once.
+// attribute. A checksum that is declared twice is returned once. It is an error
+// for an algorithm to have two different digests.
 //
 // The algorithms are not filtered: a tool drops the ones its format cannot
 // represent.
@@ -77,19 +78,23 @@ func GetChecksums(m PackageMetadata) ([]Checksum, error) {
 		}
 		checksums = append(checksums, legacy...)
 	}
-	return withoutRepeats(checksums), nil
+	return withoutRepeats(checksums)
 }
 
 // withoutRepeats drops the repeated checksums, keeping the order of the first
-// occurrences.
-func withoutRepeats(checksums []Checksum) []Checksum {
-	seen := map[Checksum]bool{}
+// occurrences. It fails if an algorithm has two different digests.
+func withoutRepeats(checksums []Checksum) ([]Checksum, error) {
+	digests := map[string]string{}
 	var out []Checksum
 	for _, c := range checksums {
-		if !seen[c] {
-			seen[c] = true
-			out = append(out, c)
+		if digest, ok := digests[c.Algorithm]; ok {
+			if digest != c.Hex {
+				return nil, fmt.Errorf("%s has two different digests: %s and %s", c.Algorithm, digest, c.Hex)
+			}
+			continue
 		}
+		digests[c.Algorithm] = c.Hex
+		out = append(out, c)
 	}
-	return out
+	return out, nil
 }
