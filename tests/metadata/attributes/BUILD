@@ -3,6 +3,7 @@ load("@jq.bzl//jq:jq.bzl", "jq")
 load("@package_metadata//attributes:ancestor.bzl", "ancestor")
 load("@package_metadata//attributes:copyright_notice.bzl", "copyright_notice")
 load("@package_metadata//attributes:cpe.bzl", "cpe")
+load("@package_metadata//attributes:hash.bzl", "hash")
 load("@package_metadata//attributes:integrity.bzl", "integrity")
 load("@package_metadata//attributes:originator.bzl", "originator")
 load("@package_metadata//attributes:patch.bzl", "patch")
@@ -56,6 +57,38 @@ load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 
 [
     [
+        hash(
+            name = "hash.{}".format(name),
+            digests = digests,
+        ),
+        diff_test(
+            name = "hash.{}.test".format(name),
+            file1 = ":hash.{}".format(name),
+            file2 = "testdata/hash/{}.json".format(name),
+        ),
+    ]
+    for name, digests in {
+        "valid-1": {
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "sha1": "a9993e364706816aba3e25717850c26c9cd0d89d",
+        },
+        # The digest is written in lowercase.
+        "valid-2": {
+            "sha3_256": "ABCDEF0123456789abcdef0123456789ABCDEF0123456789abcdef0123456789",
+        },
+        # Neither the algorithm nor the size of the digest is checked against a list.
+        "valid-3": {
+            "whirlpool": "00",
+        },
+    }.items()
+]
+
+# The legacy `integrity` declares a `hash` with the digest of each value.
+# An uppercase algorithm is written in lowercase, the URL-safe alphabet and the
+# SRI options are accepted, an algorithm that is not known is declared as well,
+# and an algorithm listed twice with the same digest is declared once.
+[
+    [
         integrity(
             name = "integrity.{}".format(name),
             values = values,
@@ -70,6 +103,11 @@ load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
         "valid-1": [
             "sha384-/u6/iE9tq+bsqNaONz1r5IjNql63ZOiVKQM2/+n/lpaG8qnTYumou93257LhRV8t",
             "sha256-EbbT7lVO7feSmZBamPm5oE5JghC1nxUJTJFskdFQ51Q=",
+        ],
+        "valid-2": [
+            "SHA256--_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_8=?opt=1",
+            "sha256-+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/+/8=",
+            "blake3-AAECAwQFBgcICQoLDA0ODw==",
         ],
     }.items()
 ]

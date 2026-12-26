@@ -1,6 +1,6 @@
 <!-- Generated with Stardoc: http://skydoc.bazel.build -->
 
-Declares rule `integrity`.
+Declares macro `integrity`, the legacy form of `hash`.
 
 <a id="integrity"></a>
 
@@ -12,16 +12,22 @@ load("@package_metadata//attributes:integrity.bzl", "integrity")
 integrity(*, <a href="#integrity-name">name</a>, <a href="#integrity-values">values</a>, <a href="#integrity-tags">tags</a>, <a href="#integrity-visibility">visibility</a>)
 </pre>
 
-Rule for declaring the integrity of a package or target.
-
-This is typically passed to the `attributes` of a `package_metadata` target.
+Legacy macro for declaring the integrity of a package or target. Use `hash`.
 
 Each integrity is a Subresource Integrity (SRI) string: the hash algorithm
 name, a dash, then the base64-encoded digest, e.g. `sha256-<base64 digest>`.
+The macro splits each of them into the algorithm and the digest, and declares
+the `digests` of a single [hash](hash.md) target named `name`, with the
+digests converted to hexadecimal. An algorithm listed twice with the same
+digest is declared once; with different digests, the build fails, since a
+package has a single digest per algorithm.
+
 The form and base64 encoding of each value are validated, and so is the size
-of the digest of `sha256`, `sha384` and `sha512`. Values of other
-algorithms are passed through as-is: tools consuming the attribute map them
-to the format they produce, and may drop algorithms they do not support.
+of the digest of `sha256`, `sha384` and `sha512`. The failure happens when
+the `BUILD` file is loaded. Values of other algorithms are passed through:
+tools consuming the attribute map them to the format they produce, and may
+drop algorithms they do not support. `hash` accepts the algorithms SRI does
+not define (e.g. `sha1` and `md5`), which SRI strings cannot carry.
 
 Entries are assumed to be UTF-8 encoded. Tools for building SBOMs presume
 that.
@@ -50,17 +56,8 @@ integrity(
 )
 ```
 
-Format: the `PackageAttributeInfo` of this rule has `kind`
-`build.bazel.attribute.integrity`, and its `attributes` file holds the
-`values` entries as a JSON array of strings, encoded as UTF-8 and
-written without insignificant whitespace:
-
-```json
-[
-    "sha384-/u6/iE9tq+bsqNaONz1r5IjNql63ZOiVKQM2/+n/lpaG8qnTYumou93257LhRV8t",
-    "sha256-EbbT7lVO7feSmZBamPm5oE5JghC1nxUJTJFskdFQ51Q="
-]
-```
+This is the same as declaring the `hash` with the `sha384` and `sha256`
+digests in hexadecimal.
 
 
 **PARAMETERS**

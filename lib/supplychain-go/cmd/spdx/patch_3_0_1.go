@@ -44,12 +44,7 @@ func patchFiles(packages []*spdx.Package, patchesOf map[*spdx.Package][]*supplyc
 					Locators: []string{patch.URL},
 				}}
 			}
-			for _, checksum := range checksums {
-				file.VerifiedUsing = append(file.VerifiedUsing, &spdx.Hash{
-					Algorithm: hashAlgorithms[checksum.Algorithm],
-					Value:     checksum.Hex,
-				})
-			}
+			file.VerifiedUsing = hashesOf(checksums)
 			files = append(files, file)
 			relationships = append(relationships, &spdx.Relationship{
 				ID:   fmt.Sprintf("rel-%d", firstRelationship+len(relationships)),

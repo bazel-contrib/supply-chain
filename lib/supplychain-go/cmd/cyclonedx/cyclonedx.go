@@ -210,17 +210,11 @@ func GenerateBOM(graph sbom.GraphConfig, classifications sbom.Classifications, o
 		}
 		componentAnnotations := annotateLicenseCopyrights(bomRef, licenseAttribute, component.Licenses)
 
-		integrity, err := supplychain.GetIntegrityAttribute(pkgMetadata)
+		checksums, err := supplychain.GetChecksums(pkgMetadata)
 		if err != nil {
-			return cdx.Component{}, nil, fmt.Errorf("error reading integrity of %s: %w", node.Label, err)
+			return cdx.Component{}, nil, fmt.Errorf("error reading the hashes of %s: %w", node.Label, err)
 		}
-		if integrity != nil {
-			hashes, err := hashesOf(*integrity)
-			if err != nil {
-				return cdx.Component{}, nil, fmt.Errorf("error reading integrity of %s: %w", node.Label, err)
-			}
-			component.Hashes = hashes
-		}
+		component.Hashes = hashesOf(checksums)
 
 		cpeAttribute, err := supplychain.GetCPEAttribute(pkgMetadata)
 		if err != nil {
@@ -572,27 +566,40 @@ func expressionDetailsOf(root supplychain.LicenseExpression, fallback string) ([
 	return details, walk(root)
 }
 
+// hashAlgorithms maps the names of the hash algorithms, spelled as in the
+// `HashAlgorithm` vocabulary of SPDX 3.0.1, to the CycloneDX ones. The
+// algorithms of SPDX that CycloneDX has no name for (adler32, md2, md4, md6,
+// sha224, crystalsDilithium, crystalsKyber, falcon and other) are not reported.
 var hashAlgorithms = map[string]cdx.HashAlgorithm{
-	"sha256": cdx.HashAlgoSHA256,
-	"sha384": cdx.HashAlgoSHA384,
-	"sha512": cdx.HashAlgoSHA512,
+	"blake2b256": cdx.HashAlgoBlake2b_256,
+	"blake2b384": cdx.HashAlgoBlake2b_384,
+	"blake2b512": cdx.HashAlgoBlake2b_512,
+	"blake3":     cdx.HashAlgoBlake3,
+	"md5":        cdx.HashAlgoMD5,
+	"sha1":       cdx.HashAlgoSHA1,
+	"sha256":     cdx.HashAlgoSHA256,
+	"sha384":     cdx.HashAlgoSHA384,
+	"sha3_256":   cdx.HashAlgoSHA3_256,
+	"sha3_384":   cdx.HashAlgoSHA3_384,
+	"sha3_512":   cdx.HashAlgoSHA3_512,
+	"sha512":     cdx.HashAlgoSHA512,
 }
 
-// hashesOf converts integrity entries to CycloneDX hashes, or nil if none of
-// the algorithms is supported.
-func hashesOf(integrity supplychain.IntegrityAttribute) (*[]cdx.Hash, error) {
-	checksums, err := integrity.Checksums()
-	if err != nil {
-		return nil, err
-	}
+// hashesOf converts checksums to CycloneDX hashes, or nil if none of the
+// algorithms is supported.
+func hashesOf(checksums []supplychain.Checksum) *[]cdx.Hash {
 	var hashes []cdx.Hash
 	for _, checksum := range checksums {
-		hashes = append(hashes, cdx.Hash{Algorithm: hashAlgorithms[checksum.Algorithm], Value: checksum.Hex})
+		algorithm, ok := hashAlgorithms[checksum.Algorithm]
+		if !ok {
+			continue
+		}
+		hashes = append(hashes, cdx.Hash{Algorithm: algorithm, Value: checksum.Hex})
 	}
 	if len(hashes) == 0 {
-		return nil, nil
+		return nil
 	}
-	return &hashes, nil
+	return &hashes
 }
 
 // serialNumberPattern is the one of the CycloneDX schema, which only accepts

@@ -1,11 +1,8 @@
-"""Declares rule `integrity`."""
+"""Declares macro `integrity`, the legacy form of `hash`."""
 
-load("//providers:package_attribute_info.bzl", "PackageAttributeInfo")
+load("//attributes:hash.bzl", _hash = "hash")
 
 visibility("public")
-
-# The `kind` of the `PackageAttributeInfo` provided by `integrity` targets.
-KIND = "build.bazel.attribute.integrity"
 
 # Digest sizes, in bytes, of the algorithms tools are known to report.
 _DIGEST_SIZES = {
@@ -16,8 +13,14 @@ _DIGEST_SIZES = {
 
 _BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/-_"
 
-def _validate(sri):
-    """Fails if `sri` is not `<algorithm>-<base64 digest>` or its digest has the wrong size."""
+_HEX_DIGITS = "0123456789abcdef"
+
+def _parse(sri):
+    """Returns the lowercase algorithm and the unpadded base64 digest of `sri`.
+
+    Fails if `sri` is not `<algorithm>-<base64 digest>` or its digest has the
+    wrong size.
+    """
     algorithm, separator, digest = sri.partition("-")
     if not algorithm or not separator:
         fail("integrity {} is not of the form <algorithm>-<base64 digest>".format(repr(sri)))
@@ -38,64 +41,60 @@ def _validate(sri):
     padding = len(digest) - len(unpadded)
     if padding > 2 or (padding > 0 and len(digest) % 4 != 0) or len(unpadded) % 4 == 1:
         fail("integrity {}: the digest is not base64".format(repr(sri)))
-    digest = unpadded
+
+    algorithm = algorithm.lower()
 
     # Algorithms that are not known are passed through, and tools may drop them.
-    size = _DIGEST_SIZES.get(algorithm.lower())
-    if size != None and len(digest) * 6 // 8 != size:
+    size = _DIGEST_SIZES.get(algorithm)
+    if size != None and len(unpadded) * 6 // 8 != size:
         fail("integrity {}: a {} digest has {} bytes".format(repr(sri), algorithm, size))
+    return algorithm, unpadded
 
-def _integrity_impl(ctx):
-    if not ctx.attr.values:
-        fail("values must contain at least one entry")
-    for value in ctx.attr.values:
-        _validate(value)
+def _to_hex(digest):
+    """Returns the lowercase hexadecimal form of an unpadded base64 digest.
 
-    output = ctx.actions.declare_file("{}.package-attribute.json".format(ctx.attr.name))
-    ctx.actions.write(
-        output = output,
-        content = json.encode(ctx.attr.values),
-    )
-    return [
-        DefaultInfo(
-            files = depset(direct = [output]),
-        ),
-        PackageAttributeInfo(
-            kind = KIND,
-            attributes = output,
-        ),
-    ]
-
-# Documentation lives on the public `integrity` macro below: Stardoc renders the
-# macro, not this private rule.
-_integrity = rule(
-    implementation = _integrity_impl,
-    attrs = {
-        "values": attr.string_list(
-            mandatory = True,
-        ),
-    },
-)
+    Both the standard and the URL-safe alphabets are accepted.
+    """
+    accumulator = 0
+    bits = 0
+    digits = []
+    for char in digest.elems():
+        if char == "-":
+            char = "+"
+        elif char == "_":
+            char = "/"
+        accumulator = ((accumulator << 6) | _BASE64_ALPHABET.index(char)) & 0xffff
+        bits += 6
+        if bits >= 8:
+            bits -= 8
+            byte = (accumulator >> bits) & 0xff
+            digits.append(_HEX_DIGITS[byte >> 4] + _HEX_DIGITS[byte & 0xf])
+    return "".join(digits)
 
 def integrity(
         # Disallow unnamed attributes.
         *,
-        # `_integrity` attributes.
         name,
         values,
-        # Common attributes (subset since this target is non-configurable).
+        # Common attributes (subset since the targets are non-configurable).
         tags = None,
         visibility = None):
-    """Rule for declaring the integrity of a package or target.
-
-    This is typically passed to the `attributes` of a `package_metadata` target.
+    """Legacy macro for declaring the integrity of a package or target. Use `hash`.
 
     Each integrity is a Subresource Integrity (SRI) string: the hash algorithm
     name, a dash, then the base64-encoded digest, e.g. `sha256-<base64 digest>`.
+    The macro splits each of them into the algorithm and the digest, and declares
+    the `digests` of a single [hash](hash.md) target named `name`, with the
+    digests converted to hexadecimal. An algorithm listed twice with the same
+    digest is declared once; with different digests, the build fails, since a
+    package has a single digest per algorithm.
+
     The form and base64 encoding of each value are validated, and so is the size
-    of the digest of `sha256`, `sha384` and `sha512`. Values of other
-    algorithms are passed through as-is: tools consuming the attribute map them
-    to the format they produce, and may drop algorithms they do not support.
+    of the digest of `sha256`, `sha384` and `sha512`. The failure happens when
+    the `BUILD` file is loaded. Values of other algorithms are passed through:
+    tools consuming the attribute map them to the format they produce, and may
+    drop algorithms they do not support. `hash` accepts the algorithms SRI does
+    not define (e.g. `sha1` and `md5`), which SRI strings cannot carry.
 
     Entries are assumed to be UTF-8 encoded. Tools for building SBOMs presume
     that.
@@ -124,17 +123,8 @@ def integrity(
     )
     ```
 
-    Format: the `PackageAttributeInfo` of this rule has `kind`
-    `build.bazel.attribute.integrity`, and its `attributes` file holds the
-    `values` entries as a JSON array of strings, encoded as UTF-8 and
-    written without insignificant whitespace:
-
-    ```json
-    [
-        "sha384-/u6/iE9tq+bsqNaONz1r5IjNql63ZOiVKQM2/+n/lpaG8qnTYumou93257LhRV8t",
-        "sha256-EbbT7lVO7feSmZBamPm5oE5JghC1nxUJTJFskdFQ51Q="
-    ]
-    ```
+    This is the same as declaring the `hash` with the `sha384` and `sha256`
+    digests in hexadecimal.
 
     Args:
       name: A unique name for this target.
@@ -148,15 +138,17 @@ def integrity(
     if not values:
         fail("values must contain at least one entry")
 
-    _integrity(
-        # `_integrity` attributes.
-        name = name,
-        values = values,
+    digests = {}
+    for value in values:
+        algorithm, digest = _parse(value)
+        digest = _to_hex(digest)
+        if digests.get(algorithm, digest) != digest:
+            fail("integrity lists {} with different digests: {} and {}".format(algorithm, digests[algorithm], digest))
+        digests[algorithm] = digest
 
-        # Common attributes.
+    _hash(
+        name = name,
+        digests = digests,
         tags = tags,
         visibility = visibility,
-        # This should be package_metadata, but we use the legacy name
-        # to support bazel 7.
-        applicable_licenses = [],
     )

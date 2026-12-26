@@ -1,20 +1,20 @@
-"""Analysis tests for `integrity` targets with invalid values."""
+"""Analysis tests for `hash` targets with invalid values."""
 
-load("@package_metadata//attributes:integrity.bzl", "integrity")
+load("@package_metadata//attributes:hash.bzl", "hash")
 load("@rules_testing//lib:analysis_test.bzl", "analysis_test")
 load("@rules_testing//lib:truth.bzl", "matching")
 
-def integrity_failure_test(*, name, values, message):
-    """Asserts that analyzing an `integrity` with `values` fails with `message`."""
-    integrity(
-        name = name + "_integrity",
-        values = values,
+def hash_failure_test(*, name, digests, message):
+    """Asserts that analyzing a `hash` with `digests` fails with `message`."""
+    hash(
+        name = name + "_hash",
+        digests = digests,
         tags = ["manual"],
     )
     analysis_test(
         name = name,
         impl = lambda env, target: _failure_impl(env, target, message),
-        target = name + "_integrity",
+        target = name + "_hash",
         expect_failure = True,
     )
 

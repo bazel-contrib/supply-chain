@@ -1,6 +1,7 @@
 exports_files(
     [
         "ancestor.bzl",
+        "hash.bzl",
         "integrity.bzl",
         "supplier.bzl",
         "originator.bzl",
@@ -20,6 +21,7 @@ filegroup(
         "copyright_notice.bzl",
         "cpe.bzl",
         "defs.bzl",
+        "hash.bzl",
         "integrity.bzl",
         "originator.bzl",
         "patch.bzl",

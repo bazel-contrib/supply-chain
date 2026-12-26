@@ -16,7 +16,9 @@ const IntegrityAttributeKind = "build.bazel.attribute.integrity"
 
 // Checksum is a digest of a package or of a file.
 type Checksum struct {
-	// Algorithm is one of "sha256", "sha384" and "sha512".
+	// Algorithm is lowercase and spelled as in the `HashAlgorithm` vocabulary of
+	// SPDX 3.0.1. For an entry of the legacy integrity attribute, it is one of
+	// "sha256", "sha384" and "sha512".
 	Algorithm string
 	// Hex is the digest, hex-encoded.
 	Hex string

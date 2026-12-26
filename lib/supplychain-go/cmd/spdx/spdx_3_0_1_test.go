@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -259,5 +260,70 @@ func TestGenerateDocument301_AnnotatesLicenseCopyrightNotices(t *testing.T) {
 	}
 	if !reflect.DeepEqual(related, wantRelated) {
 		t.Fatalf("annotation relationships = %q, want %q", related, wantRelated)
+	}
+}
+
+func TestGenerateDocument301_MapsHashes(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, content string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	hashes := write("hash.json", `{
+		"sha1": "a9993e364706816aba3e25717850c26c9cd0d89d",
+		"sha3_256": "`+strings.Repeat("01", 32)+`",
+		"adler32": "00000001",
+		"whirlpool": "00"
+	}`)
+	legacy := write("integrity.json", `["sha256-`+strings.Repeat("A", 43)+`="]`)
+	data, err := json.Marshal(map[string]any{
+		"label": "//lib:dep",
+		"purl":  "pkg:generic/dep@1.0",
+		"attributes": map[string]any{
+			"build.bazel.attribute.hash":      hashes,
+			"build.bazel.attribute.integrity": legacy,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg := agentPackage301(t, generateAgentDocument301(t, write("metadata.json", string(data))))
+
+	type hash struct {
+		algorithm spdx.HashAlgorithm
+		value     string
+	}
+	var got []hash
+	for _, method := range pkg.VerifiedUsing {
+		h := method.(*spdx.Hash)
+		got = append(got, hash{h.Algorithm, h.Value})
+	}
+	// The hash attribute is sorted by algorithm, and the algorithm SPDX has no
+	// name for is left out.
+	want := []hash{
+		{spdx.HashAlgorithm_Adler32, "00000001"},
+		{spdx.HashAlgorithm_Sha1, "a9993e364706816aba3e25717850c26c9cd0d89d"},
+		{spdx.HashAlgorithm_Sha3_256, strings.Repeat("01", 32)},
+		{spdx.HashAlgorithm_Sha256, strings.Repeat("00", 32)},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("VerifiedUsing = %v, want %v", got, want)
+	}
+}
+
+func TestHashAlgorithmsAreSPDXAlgorithms(t *testing.T) {
+	// The HashAlgorithm vocabulary of SPDX 3.0.1 has 22 entries.
+	if len(hashAlgorithms) != 22 {
+		t.Errorf("hashAlgorithms has %d entries, want 22", len(hashAlgorithms))
+	}
+	// Each name is the one of the SPDX algorithm, in lowercase.
+	for name, algorithm := range hashAlgorithms {
+		id := strings.TrimSuffix(fmt.Sprintf("%#v", algorithm), `"}`)
+		if got := id[strings.LastIndex(id, "/")+1:]; strings.ToLower(got) != name {
+			t.Errorf("hashAlgorithms[%q] is the SPDX algorithm %q", name, got)
+		}
 	}
 }
