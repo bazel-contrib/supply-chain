@@ -1,7 +1,7 @@
 # A package with a commercial license.
 
 load("@package_metadata//:defs.bzl", "package_metadata")
-load("@package_metadata//attributes:integrity.bzl", "integrity")
+load("@package_metadata//attributes:hash.bzl", "hash")
 load("@package_metadata//attributes:originator.bzl", "originator")
 load("@package_metadata//attributes:patch.bzl", "patch")
 load("@package_metadata//attributes:supplier.bzl", "supplier")
@@ -16,7 +16,7 @@ package(
 package_metadata(
     name = "package_data",
     attributes = [
-        ":integrity",
+        ":sha256",
         ":license",
         ":fix_coyote",
         ":fix_cve",
@@ -27,9 +27,10 @@ package_metadata(
 )
 
 # Illustrative digest: this example does not fetch an actual source archive.
-integrity(
-    name = "integrity",
-    values = ["sha256-U5OHFmw/vsc7vJ9Wen/cAyR7Qgk0b+TC88c/Xjn8uKY="],
+hash(
+    name = "sha256",
+    algorithm = "sha256",
+    digest = "539387166c3fbec73bbc9f567a7fdc03247b4209346fe4c2f3c73f5e39fcb8a6",
 )
 
 supplier(

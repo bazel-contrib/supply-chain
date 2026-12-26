@@ -1,6 +1,6 @@
 <!-- Generated with Stardoc: http://skydoc.bazel.build -->
 
-Declares rule `integrity`.
+Declares macro `integrity`, the legacy form of `hash`.
 
 <a id="integrity"></a>
 
@@ -12,27 +12,25 @@ load("@package_metadata//attributes:integrity.bzl", "integrity")
 integrity(*, <a href="#integrity-name">name</a>, <a href="#integrity-values">values</a>, <a href="#integrity-tags">tags</a>, <a href="#integrity-visibility">visibility</a>)
 </pre>
 
-Rule for declaring the integrity of a package or target.
-
-This is typically passed to the `attributes` of a `package_metadata` target.
+Legacy macro for declaring the integrity of a package or target. Use `hash`.
 
 Each integrity is a Subresource Integrity (SRI) string: the hash algorithm
 name, a dash, then the base64-encoded digest, e.g. `sha256-<base64 digest>`.
-The form and base64 encoding of each value are validated, and so is the size
-of the digest of `md5`, `sha1`, `sha256`, `sha384` and `sha512`. Values of
-other algorithms are passed through as-is: tools consuming the attribute map
-them to the format they produce, and may drop algorithms they do not support.
+The macro splits each of them into the algorithm and the digest, and declares
+a [hash](hash.md) target for it, named `<name>.<algorithm>` (followed by
+`.2`, `.3`, ... for an algorithm that is listed more than once). The digest
+is converted to hexadecimal.
 
-`md5` and `sha1` are not SRI algorithms (SRI defines `sha256`, `sha384` and
-`sha512`) and they are weak against collisions. They are accepted because the
-tools that consume an SBOM decide which hashes they can use, and some can only
-match the ones a package repository publishes, which for some ecosystems are
-`md5` or `sha1`. Dependency-Track is one such tool: its integrity verification
-compares the hashes of a component with the ones its package repository
-publishes, which it reads as the SHA-1 for Maven, the SHA-1 and SHA-512 for
-npm, and the MD5 and SHA-256 for PyPI, so a Maven package declared with only a
-`sha256` is not verified. Declare them next to a stronger algorithm, not
-instead of it.
+There is no target named `name`. The macro returns the labels of the `hash`
+targets it declares, to pass to the `attributes` of a `package_metadata`
+target.
+
+The form and base64 encoding of each value are validated, and so is the size
+of the digest of `sha256`, `sha384` and `sha512`. The failure happens when
+the `BUILD` file is loaded. Values of other algorithms are passed through:
+tools consuming the attribute map them to the format they produce, and may
+drop algorithms they do not support. `hash` accepts the algorithms SRI does
+not define (e.g. `sha1` and `md5`), which SRI strings cannot carry.
 
 Entries are assumed to be UTF-8 encoded. Tools for building SBOMs presume
 that.
@@ -45,33 +43,21 @@ load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 
 package_metadata(
     name = "package_metadata",
-    attributes = [
-        ":integrity",
-    ],
+    attributes = integrity(
+        name = "integrity",
+        values = [
+            "sha384-/u6/iE9tq+bsqNaONz1r5IjNql63ZOiVKQM2/+n/lpaG8qnTYumou93257LhRV8t",
+            "sha256-EbbT7lVO7feSmZBamPm5oE5JghC1nxUJTJFskdFQ51Q=",
+        ],
+    ),
     purl = "pkg:maven/org.apache.commons/commons-lang3@3.12.0",
     visibility = ["//visibility:public"],
 )
-
-integrity(
-    name = "integrity",
-    values = [
-        "sha384-/u6/iE9tq+bsqNaONz1r5IjNql63ZOiVKQM2/+n/lpaG8qnTYumou93257LhRV8t",
-        "sha256-EbbT7lVO7feSmZBamPm5oE5JghC1nxUJTJFskdFQ51Q=",
-    ],
-)
 ```
 
-Format: the `PackageAttributeInfo` of this rule has `kind`
-`build.bazel.attribute.integrity`, and its `attributes` file holds the
-`values` entries as a JSON array of strings, encoded as UTF-8 and
-written without insignificant whitespace:
-
-```json
-[
-    "sha384-/u6/iE9tq+bsqNaONz1r5IjNql63ZOiVKQM2/+n/lpaG8qnTYumou93257LhRV8t",
-    "sha256-EbbT7lVO7feSmZBamPm5oE5JghC1nxUJTJFskdFQ51Q="
-]
-```
+This declares the targets `:integrity.sha384` and `:integrity.sha256`, and
+is the same as declaring them with `hash` and passing them to
+`attributes`.
 
 
 **PARAMETERS**
@@ -79,9 +65,13 @@ written without insignificant whitespace:
 
 | Name  | Description | Default Value |
 | :------------- | :------------- | :------------- |
-| <a id="integrity-name"></a>name |  A unique name for this target.   |  none |
+| <a id="integrity-name"></a>name |  A prefix for the names of the `hash` targets.   |  none |
 | <a id="integrity-values"></a>values |  Required. A list of SRI strings (`<algorithm>-<base64 digest>`) for the package, e.g. `["sha256-<base64 digest>"]`. Must contain at least one entry. UTF-8 encoding.   |  none |
-| <a id="integrity-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
-| <a id="integrity-visibility"></a>visibility |  The visibility of this target.   |  `None` |
+| <a id="integrity-tags"></a>tags |  A list of arbitrary tags to apply to the targets.   |  `None` |
+| <a id="integrity-visibility"></a>visibility |  The visibility of the targets.   |  `None` |
+
+**RETURNS**
+
+The labels of the `hash` targets, in the order of `values`.
 
 

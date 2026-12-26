@@ -19,6 +19,7 @@ load("@stardoc//stardoc:stardoc.bzl", "stardoc")
     ]
     for file in [
         "ancestor",
+        "hash",
         "integrity",
         "copyright_notice",
         "cpe",

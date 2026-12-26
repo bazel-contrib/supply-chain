@@ -46,14 +46,12 @@ func TestPatchAttributeParser(t *testing.T) {
 }
 
 func TestPatchAttributeChecksums(t *testing.T) {
-	p := &PatchAttribute{Integrity: []string{sriSha1, sriSha256, "md5-1B2M2Y8AsgTpgAmY7PhCfg==", "blake3-1B2M2Y8AsgTpgAmY7PhCfg=="}}
+	p := &PatchAttribute{Integrity: []string{sriSha1, sriSha256, "md5-1B2M2Y8AsgTpgAmY7PhCfg=="}}
 	checksums, err := p.Checksums()
 	require.NoError(t, err)
-	// blake3 is not supported and dropped.
+	// sha1 and md5 are not supported and dropped.
 	assert.Equal(t, []Checksum{
-		{Algorithm: "sha1", Hex: "a9993e364706816aba3e25717850c26c9cd0d89d"},
 		{Algorithm: "sha256", Hex: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
-		{Algorithm: "md5", Hex: "d41d8cd98f00b204e9800998ecf8427e"},
 	}, checksums)
 
 	for name, integrity := range map[string]string{
@@ -109,15 +107,12 @@ func TestGetPatchAttributes(t *testing.T) {
 
 func TestPatchAttributeWarnIfNoSupportedIntegrity(t *testing.T) {
 	md5 := "md5-1B2M2Y8AsgTpgAmY7PhCfg=="
-	blake3 := "blake3-1B2M2Y8AsgTpgAmY7PhCfg=="
 	for name, tc := range map[string]struct {
 		integrity []string
 		warns     bool
 	}{
-		"only unsupported":  {[]string{blake3, "sha3-512-AAAA"}, true},
-		"one supported":     {[]string{blake3, sriSha256}, false},
-		"only md5":          {[]string{md5}, false},
-		"only sha1":         {[]string{sriSha1}, false},
+		"only unsupported":  {[]string{md5, sriSha1, "sha3-512-AAAA"}, true},
+		"one supported":     {[]string{md5, sriSha256}, false},
 		"only supported":    {[]string{sriSha256}, false},
 		"malformed entries": {[]string{"abc"}, false}, // The parser rejects it; no warning on top.
 	} {

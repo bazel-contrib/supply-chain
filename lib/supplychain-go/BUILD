@@ -19,6 +19,7 @@ go_library(
         "ancestor.go",
         "copyright.go",
         "cpe.go",
+        "hash.go",
         "integrity.go",
         "license.go",
         "package_attribute.go",
@@ -38,6 +39,7 @@ go_test(
     srcs = [
         "ancestor_test.go",
         "copyright_test.go",
+        "hash_test.go",
         "integrity_test.go",
         "license_test.go",
         "package_metadata_test.go",

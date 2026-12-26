@@ -257,29 +257,46 @@ func TestGenerateBOM_RetainsPackageEdges(t *testing.T) {
 }
 
 func TestHashesOf(t *testing.T) {
-	got, err := hashesOf(supplychain.IntegrityAttribute{
-		"sha256-" + strings.Repeat("A", 43) + "=",
-		"md5-" + strings.Repeat("A", 22) + "==",
-		"sha1-" + strings.Repeat("A", 27) + "=",
-		"blake3-AAAA",
+	got := hashesOf([]supplychain.Checksum{
+		{Algorithm: "sha256", Hex: strings.Repeat("00", 32)},
+		{Algorithm: "md5", Hex: strings.Repeat("00", 16)},
+		{Algorithm: "sha1", Hex: strings.Repeat("00", 20)},
+		{Algorithm: "sha3_256", Hex: strings.Repeat("01", 32)},
+		{Algorithm: "blake2b512", Hex: strings.Repeat("02", 64)},
+		// SPDX has an adler32, CycloneDX has no name for it.
+		{Algorithm: "adler32", Hex: "00000001"},
+		{Algorithm: "unknown", Hex: "00"},
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	want := []cdx.Hash{
 		{Algorithm: cdx.HashAlgoSHA256, Value: strings.Repeat("00", 32)},
 		{Algorithm: cdx.HashAlgoMD5, Value: strings.Repeat("00", 16)},
 		{Algorithm: cdx.HashAlgoSHA1, Value: strings.Repeat("00", 20)},
+		{Algorithm: cdx.HashAlgoSHA3_256, Value: strings.Repeat("01", 32)},
+		{Algorithm: cdx.HashAlgoBlake2b_512, Value: strings.Repeat("02", 64)},
 	}
 	if got == nil || !reflect.DeepEqual(*got, want) {
 		t.Errorf("hashesOf = %v, want %v", got, want)
 	}
 
-	if got, err := hashesOf(supplychain.IntegrityAttribute{"blake3-AAAA"}); err != nil || got != nil {
-		t.Errorf("hashesOf(unsupported only) = %v, %v, want nil, nil", got, err)
+	if got := hashesOf([]supplychain.Checksum{{Algorithm: "adler32", Hex: "00000001"}}); got != nil {
+		t.Errorf("hashesOf(unsupported only) = %v, want nil", got)
 	}
-	if _, err := hashesOf(supplychain.IntegrityAttribute{"sha256-AAAA"}); err == nil {
-		t.Error("hashesOf(malformed) succeeded, want an error")
+}
+
+func TestHashAlgorithmsAreCycloneDXAlgorithms(t *testing.T) {
+	// Every algorithm of the CycloneDX 1.6 schema that SPDX has a name for.
+	for name, want := range map[string]string{
+		"md5": "MD5", "sha1": "SHA-1", "sha256": "SHA-256", "sha384": "SHA-384", "sha512": "SHA-512",
+		"sha3_256": "SHA3-256", "sha3_384": "SHA3-384", "sha3_512": "SHA3-512",
+		"blake2b256": "BLAKE2b-256", "blake2b384": "BLAKE2b-384", "blake2b512": "BLAKE2b-512",
+		"blake3": "BLAKE3",
+	} {
+		if got := string(hashAlgorithms[name]); got != want {
+			t.Errorf("hashAlgorithms[%q] = %q, want %q", name, got, want)
+		}
+	}
+	if len(hashAlgorithms) != 12 {
+		t.Errorf("hashAlgorithms has %d entries, want 12", len(hashAlgorithms))
 	}
 }
 

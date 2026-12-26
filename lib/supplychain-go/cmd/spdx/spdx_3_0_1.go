@@ -65,22 +65,11 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 			DownloadLocation: spdx.URI(downloadLocation),
 		}
 		pkg.OriginatedBy = originatedBy(purl.Type, purl.Namespace)
-		integrity, err := supplychain.GetIntegrityAttribute(pkgMetadata)
+		checksums, err := supplychain.GetChecksums(pkgMetadata)
 		if err != nil {
-			return fmt.Errorf("error reading integrity of %s: %w", node.Label, err)
+			return fmt.Errorf("error reading the hashes of %s: %w", node.Label, err)
 		}
-		if integrity != nil {
-			checksums, err := integrity.Checksums()
-			if err != nil {
-				return fmt.Errorf("error reading integrity of %s: %w", node.Label, err)
-			}
-			for _, checksum := range checksums {
-				pkg.VerifiedUsing = append(pkg.VerifiedUsing, &spdx.Hash{
-					Algorithm: hashAlgorithms[checksum.Algorithm],
-					Value:     checksum.Hex,
-				})
-			}
-		}
+		pkg.VerifiedUsing = hashesOf(checksums)
 		cpeAttribute, err := supplychain.GetCPEAttribute(pkgMetadata)
 		if err != nil {
 			return fmt.Errorf("error reading CPE of %s: %w", node.Label, err)
@@ -446,12 +435,45 @@ func generatorTool(purl string) *spdx.Tool {
 	return tool
 }
 
+// hashAlgorithms maps the names of the hash algorithms, as spelled in the
+// `HashAlgorithm` vocabulary of SPDX 3.0.1, to the SPDX ones.
 var hashAlgorithms = map[string]spdx.HashAlgorithm{
-	"md5":    spdx.HashAlgorithm_Md5,
-	"sha1":   spdx.HashAlgorithm_Sha1,
-	"sha256": spdx.HashAlgorithm_Sha256,
-	"sha384": spdx.HashAlgorithm_Sha384,
-	"sha512": spdx.HashAlgorithm_Sha512,
+	"adler32":           spdx.HashAlgorithm_Adler32,
+	"blake2b256":        spdx.HashAlgorithm_Blake2b256,
+	"blake2b384":        spdx.HashAlgorithm_Blake2b384,
+	"blake2b512":        spdx.HashAlgorithm_Blake2b512,
+	"blake3":            spdx.HashAlgorithm_Blake3,
+	"crystalsdilithium": spdx.HashAlgorithm_CrystalsDilithium,
+	"crystalskyber":     spdx.HashAlgorithm_CrystalsKyber,
+	"falcon":            spdx.HashAlgorithm_Falcon,
+	"md2":               spdx.HashAlgorithm_Md2,
+	"md4":               spdx.HashAlgorithm_Md4,
+	"md5":               spdx.HashAlgorithm_Md5,
+	"md6":               spdx.HashAlgorithm_Md6,
+	"other":             spdx.HashAlgorithm_Other,
+	"sha1":              spdx.HashAlgorithm_Sha1,
+	"sha224":            spdx.HashAlgorithm_Sha224,
+	"sha256":            spdx.HashAlgorithm_Sha256,
+	"sha384":            spdx.HashAlgorithm_Sha384,
+	"sha3_224":          spdx.HashAlgorithm_Sha3_224,
+	"sha3_256":          spdx.HashAlgorithm_Sha3_256,
+	"sha3_384":          spdx.HashAlgorithm_Sha3_384,
+	"sha3_512":          spdx.HashAlgorithm_Sha3_512,
+	"sha512":            spdx.HashAlgorithm_Sha512,
+}
+
+// hashesOf converts checksums to SPDX hashes, leaving out the algorithms SPDX
+// has no name for.
+func hashesOf(checksums []supplychain.Checksum) spdx.IntegrityMethodList {
+	var hashes spdx.IntegrityMethodList
+	for _, checksum := range checksums {
+		algorithm, ok := hashAlgorithms[checksum.Algorithm]
+		if !ok {
+			continue
+		}
+		hashes = append(hashes, &spdx.Hash{Algorithm: algorithm, Value: checksum.Hex})
+	}
+	return hashes
 }
 
 // originatedBy names the organization the package comes from, as a fallback for

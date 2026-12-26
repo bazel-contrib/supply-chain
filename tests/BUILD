@@ -8,7 +8,7 @@ load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
 load("@package_metadata//purl:purl.bzl", "purl")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 load("//:custom_attribute_test.bzl", "custom_attribute_test")
-load("//:integrity_failure_test.bzl", "integrity_failure_test")
+load("//:hash_failure_test.bzl", "hash_failure_test")
 load("//:license_exception_test.bzl", "license_exception_test")
 load("//:license_expression_analysis_test.bzl", "license_expression_case_test", "license_group_failure_test", "license_expression_custom_kinds_test", "license_expression_failure_test", "license_expression_graph_test", "license_expression_or_later_test", "license_expression_parsing_tests")
 load("//:license_json_test.bzl", "license_json_test")
@@ -320,52 +320,39 @@ copyright_notice_failure_test(
     text = ["Copyright © 2026 The authors", "  "],
 )
 
-integrity_failure_test(
-    name = "integrity_without_digest_test",
-    message = "is not of the form <algorithm>-<base64 digest>",
-    values = ["sha256"],
+hash_failure_test(
+    name = "hash_empty_algorithm_test",
+    algorithm = "",
+    digest = "00",
+    message = "algorithm must not be empty",
 )
 
-integrity_failure_test(
-    name = "integrity_not_base64_test",
-    message = "the digest is not base64",
-    values = ["sha256-not base64!"],
+hash_failure_test(
+    name = "hash_uppercase_algorithm_test",
+    algorithm = "SHA256",
+    digest = "00",
+    message = "must be lowercase",
 )
 
-integrity_failure_test(
-    name = "integrity_impossible_length_test",
-    message = "the digest is not base64",
-    values = ["sha384-" + "A" * 65],
+hash_failure_test(
+    name = "hash_empty_digest_test",
+    algorithm = "sha256",
+    digest = "",
+    message = "digest must not be empty",
 )
 
-integrity_failure_test(
-    name = "integrity_excess_padding_test",
-    message = "the digest is not base64",
-    values = ["sha256-" + "A" * 43 + "===="],
+hash_failure_test(
+    name = "hash_not_hexadecimal_test",
+    algorithm = "sha256",
+    digest = "xyz1",
+    message = "is not hexadecimal",
 )
 
-integrity_failure_test(
-    name = "integrity_misplaced_padding_test",
-    message = "the digest is not base64",
-    values = ["sha256-" + "A" * 42 + "="],
-)
-
-integrity_failure_test(
-    name = "integrity_wrong_size_test",
-    message = "a sha256 digest has 32 bytes",
-    values = ["sha256-AAAA"],
-)
-
-integrity_failure_test(
-    name = "integrity_sha1_wrong_size_test",
-    message = "a sha1 digest has 20 bytes",
-    values = ["sha1-AAAA"],
-)
-
-integrity_failure_test(
-    name = "integrity_md5_wrong_size_test",
-    message = "a md5 digest has 16 bytes",
-    values = ["md5-AAAA"],
+hash_failure_test(
+    name = "hash_odd_digest_test",
+    algorithm = "sha256",
+    digest = "abc",
+    message = "an odd number of hexadecimal digits",
 )
 
 # The expression of https://github.com/bazel-contrib/supply-chain/issues/298,
