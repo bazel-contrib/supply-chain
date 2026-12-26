@@ -327,3 +327,31 @@ func writeLicensedPackage(t *testing.T, dir, name, licenseJSON string) sbom.Node
 func sbomOf(doc *spdx.Document) *spdx.SBOM {
 	return doc.RootElements[0].(*spdx.SBOM)
 }
+
+// The copyright of a package aggregates the notices of its declared and of its
+// concluded license.
+func TestGenerateDocument_ConcludedLicenseNoticesInPackageCopyright(t *testing.T) {
+	dir := t.TempDir()
+	node := writeLicensedPackage(t, dir, "dep", `{"expression":{"kind":{"identifier":"Apache-2.0","name":"Apache","copyright":["Copyright © 2019 Apache authors"]}},"label":"//x:license"}`)
+	concludedPath := filepath.Join(dir, "concluded.license.json")
+	if err := os.WriteFile(concludedPath, []byte(`{"expression":{"kind":{"identifier":"MIT","name":"MIT License","copyright":["Copyright © 2027 Legal"]}},"label":"//legal"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	node.ConcludedLicenseFile = concludedPath
+
+	doc, err := GenerateDocument301(sbom.GraphConfig{}, sbom.Classifications{
+		Dependencies: sbom.DependencyNodes{Direct: []sbom.NodeConfig{node}},
+	}, time.Unix(0, 0).UTC())
+	if err != nil {
+		t.Fatalf("GenerateDocument301() error = %v", err)
+	}
+	var got string
+	for _, element := range sbomOf(doc).Elements {
+		if pkg, ok := element.(*spdx.Package); ok && pkg.Name == "dep" {
+			got = pkg.CopyrightText
+		}
+	}
+	if want := "Copyright © 2019 Apache authors\nCopyright © 2027 Legal"; got != want {
+		t.Fatalf("CopyrightText = %q, want %q", got, want)
+	}
+}

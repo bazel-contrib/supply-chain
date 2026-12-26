@@ -194,7 +194,9 @@ func (c *ConcludedLicenses) find(pkg packageurl.PackageURL) (*conclusion, error)
 // already carries is dropped, and so is any when there is no manifest.
 func (c *ConcludedLicenses) Apply(classifications *Classifications) error {
 	if classifications.RootComponent != nil {
-		classifications.RootComponent.ConcludedLicenseFile = ""
+		root := *classifications.RootComponent
+		root.ConcludedLicenseFile = ""
+		classifications.RootComponent = &root
 	}
 	for _, nodes := range [][]NodeConfig{classifications.Dependencies.Direct, classifications.Dependencies.Transitive} {
 		for i := range nodes {
@@ -204,6 +206,7 @@ func (c *ConcludedLicenses) Apply(classifications *Classifications) error {
 	if c == nil {
 		return nil
 	}
+	c.used = map[string]bool{}
 	if classifications.RootComponent != nil {
 		root := *classifications.RootComponent
 		if err := c.apply(&root); err != nil {
@@ -229,10 +232,6 @@ func (c *ConcludedLicenses) apply(node *NodeConfig) error {
 	if err != nil {
 		return err
 	}
-	effective, err := supplychain.GetLicenseAttribute(metadata)
-	if err != nil {
-		return fmt.Errorf("reading license of %s: %w", node.Label, err)
-	}
 
 	override, err := c.find(metadata.GetPURL())
 	if err != nil {
@@ -241,9 +240,17 @@ func (c *ConcludedLicenses) apply(node *NodeConfig) error {
 	if override != nil {
 		c.used[override.label] = true
 		node.ConcludedLicenseFile = override.path
-		effective = override.attribute
+		return c.checkResolved(node.Label, override.attribute)
 	}
-	return c.checkResolved(node.Label, effective)
+	if !c.requireResolvedChoices {
+		// The declared license is only read when it has to be checked.
+		return nil
+	}
+	declared, err := supplychain.GetLicenseAttribute(metadata)
+	if err != nil {
+		return fmt.Errorf("reading license of %s: %w", node.Label, err)
+	}
+	return c.checkResolved(node.Label, declared)
 }
 
 // unused fails if the manifest requires every concluded license to match a

@@ -111,12 +111,14 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 		if licenseAttribute != nil {
 			declaredOf[pkg] = licenseAttribute
 		}
+		var concludedAttribute *supplychain.LicenseAttribute
 		if node.ConcludedLicenseFile != "" {
 			override, err := sbom.ReadLicenseAttribute(node.ConcludedLicenseFile)
 			if err != nil {
 				return fmt.Errorf("reading concluded license of %s: %w", node.Label, err)
 			}
 			concludedOf[pkg] = override
+			concludedAttribute = override
 		}
 		ancestors, err := supplychain.GetAncestorAttributes(pkgMetadata)
 		if err != nil {
@@ -146,7 +148,7 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 		if err != nil {
 			return fmt.Errorf("error reading copyright notice of %s: %w", node.Label, err)
 		}
-		pkg.CopyrightText = supplychain.AggregateCopyrightText(copyrightAttribute, licenseAttribute)
+		pkg.CopyrightText = supplychain.AggregateCopyrightText(copyrightAttribute, licenseAttribute, concludedAttribute)
 		if copyrightAttribute != nil {
 			copyrightOf[pkg] = copyrightAttribute
 		}

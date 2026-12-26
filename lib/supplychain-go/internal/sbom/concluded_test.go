@@ -480,3 +480,40 @@ func TestApplyDropsConclusionsOfTheGraph(t *testing.T) {
 		assert.Empty(t, classifications.Dependencies.Direct[0].ConcludedLicenseFile, name)
 	}
 }
+
+// Applying does not modify the root of the caller, and a loader can be reused
+// for another SBOM: the strict match check is about each call.
+func TestApplyDoesNotMutateRootAndResetsMatches(t *testing.T) {
+	dir := t.TempDir()
+	carried := write(t, dir, "carried.json", mitLicense)
+	root := pkg(t, dir, "root", "1.0", mitLicense)
+	root.ConcludedLicenseFile = carried
+	lib := pkg(t, dir, "lib", "1.0", mitLicense)
+
+	c, err := sbom.LoadConcludedLicenses(manifest(t, []conclusion{{purl: "pkg:generic/lib@1.0", license: mitLicense}}, false, true))
+	require.NoError(t, err)
+
+	first := sbom.Classifications{RootComponent: &root, Dependencies: sbom.DependencyNodes{Direct: []sbom.NodeConfig{lib}}}
+	require.NoError(t, c.Apply(&first))
+	assert.Equal(t, carried, root.ConcludedLicenseFile)
+	assert.Empty(t, first.RootComponent.ConcludedLicenseFile)
+
+	second := sbom.Classifications{}
+	err = c.Apply(&second)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "do not match any package")
+}
+
+// The declared license is only read when its choices have to be checked.
+func TestApplyDoesNotReadDeclaredLicenseUnlessChecked(t *testing.T) {
+	dir := t.TempDir()
+	broken := pkg(t, dir, "broken", "1.0", `not json`)
+
+	lenient := load(t, []conclusion{{purl: "pkg:generic/other@1", license: mitLicense}}, false)
+	require.NoError(t, lenient.Apply(&sbom.Classifications{Dependencies: sbom.DependencyNodes{Direct: []sbom.NodeConfig{broken}}}))
+
+	strict := load(t, []conclusion{{purl: "pkg:generic/other@1", license: mitLicense}}, true)
+	err := strict.Apply(&sbom.Classifications{Dependencies: sbom.DependencyNodes{Direct: []sbom.NodeConfig{broken}}})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "reading license of //broken")
+}
