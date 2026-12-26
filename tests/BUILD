@@ -321,37 +321,38 @@ copyright_notice_failure_test(
 )
 
 hash_failure_test(
+    name = "hash_no_digests_test",
+    digests = {},
+    message = "digests must contain at least one entry",
+)
+
+hash_failure_test(
     name = "hash_empty_algorithm_test",
-    algorithm = "",
-    digest = "00",
-    message = "algorithm must not be empty",
+    digests = {"": "00"},
+    message = "an algorithm must not be empty",
 )
 
 hash_failure_test(
     name = "hash_uppercase_algorithm_test",
-    algorithm = "SHA256",
-    digest = "00",
+    digests = {"SHA256": "00"},
     message = "must be lowercase",
 )
 
 hash_failure_test(
     name = "hash_empty_digest_test",
-    algorithm = "sha256",
-    digest = "",
-    message = "digest must not be empty",
+    digests = {"sha256": ""},
+    message = "the sha256 digest must not be empty",
 )
 
 hash_failure_test(
     name = "hash_not_hexadecimal_test",
-    algorithm = "sha256",
-    digest = "xyz1",
+    digests = {"sha256": "xyz1"},
     message = "is not hexadecimal",
 )
 
 hash_failure_test(
     name = "hash_odd_digest_test",
-    algorithm = "sha256",
-    digest = "abc",
+    digests = {"sha256": "abc"},
     message = "an odd number of hexadecimal digits",
 )
 

@@ -84,14 +84,10 @@ def integrity(
     Each integrity is a Subresource Integrity (SRI) string: the hash algorithm
     name, a dash, then the base64-encoded digest, e.g. `sha256-<base64 digest>`.
     The macro splits each of them into the algorithm and the digest, and declares
-    a [hash](hash.md) target for it, named `<name>.<algorithm>`. The digest is
-    converted to hexadecimal. An algorithm listed twice with the same digest is
-    declared once; with different digests, the build fails, since a package has a
-    single digest per algorithm.
-
-    There is no target named `name`. The macro returns the labels of the `hash`
-    targets it declares, to pass to the `attributes` of a `package_metadata`
-    target.
+    the `digests` of a single [hash](hash.md) target named `name`, with the
+    digests converted to hexadecimal. An algorithm listed twice with the same
+    digest is declared once; with different digests, the build fails, since a
+    package has a single digest per algorithm.
 
     The form and base64 encoding of each value are validated, and so is the size
     of the digest of `sha256`, `sha384` and `sha512`. The failure happens when
@@ -111,54 +107,48 @@ def integrity(
 
     package_metadata(
         name = "package_metadata",
-        attributes = integrity(
-            name = "integrity",
-            values = [
-                "sha384-/u6/iE9tq+bsqNaONz1r5IjNql63ZOiVKQM2/+n/lpaG8qnTYumou93257LhRV8t",
-                "sha256-EbbT7lVO7feSmZBamPm5oE5JghC1nxUJTJFskdFQ51Q=",
-            ],
-        ),
+        attributes = [
+            ":integrity",
+        ],
         purl = "pkg:maven/org.apache.commons/commons-lang3@3.12.0",
         visibility = ["//visibility:public"],
     )
+
+    integrity(
+        name = "integrity",
+        values = [
+            "sha384-/u6/iE9tq+bsqNaONz1r5IjNql63ZOiVKQM2/+n/lpaG8qnTYumou93257LhRV8t",
+            "sha256-EbbT7lVO7feSmZBamPm5oE5JghC1nxUJTJFskdFQ51Q=",
+        ],
+    )
     ```
 
-    This declares the targets `:integrity.sha384` and `:integrity.sha256`, and
-    is the same as declaring them with `hash` and passing them to
-    `attributes`.
+    This is the same as declaring the `hash` with the `sha384` and `sha256`
+    digests in hexadecimal.
 
     Args:
-      name: A prefix for the names of the `hash` targets.
+      name: A unique name for this target.
       values: Required. A list of SRI strings (`<algorithm>-<base64 digest>`)
         for the package, e.g. `["sha256-<base64 digest>"]`. Must contain at
         least one entry. UTF-8 encoding.
-      tags: A list of arbitrary tags to apply to the targets.
-      visibility: The visibility of the targets.
-
-    Returns:
-      The labels of the `hash` targets, in the order of `values`.
+      tags: A list of arbitrary tags to apply to this target.
+      visibility: The visibility of this target.
     """
 
     if not values:
         fail("values must contain at least one entry")
 
-    labels = []
     digests = {}
     for value in values:
         algorithm, digest = _parse(value)
         digest = _to_hex(digest)
-        if algorithm in digests:
-            if digests[algorithm] != digest:
-                fail("integrity lists {} with different digests: {} and {}".format(algorithm, digests[algorithm], digest))
-            continue
+        if digests.get(algorithm, digest) != digest:
+            fail("integrity lists {} with different digests: {} and {}".format(algorithm, digests[algorithm], digest))
         digests[algorithm] = digest
-        target = "{}.{}".format(name, algorithm)
-        _hash(
-            name = target,
-            algorithm = algorithm,
-            digest = digest,
-            tags = tags,
-            visibility = visibility,
-        )
-        labels.append(":" + target)
-    return labels
+
+    _hash(
+        name = name,
+        digests = digests,
+        tags = tags,
+        visibility = visibility,
+    )

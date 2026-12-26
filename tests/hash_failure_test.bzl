@@ -4,12 +4,11 @@ load("@package_metadata//attributes:hash.bzl", "hash")
 load("@rules_testing//lib:analysis_test.bzl", "analysis_test")
 load("@rules_testing//lib:truth.bzl", "matching")
 
-def hash_failure_test(*, name, algorithm, digest, message):
-    """Asserts that analyzing a `hash` with `algorithm` and `digest` fails with `message`."""
+def hash_failure_test(*, name, digests, message):
+    """Asserts that analyzing a `hash` with `digests` fails with `message`."""
     hash(
         name = name + "_hash",
-        algorithm = algorithm,
-        digest = digest,
+        digests = digests,
         tags = ["manual"],
     )
     analysis_test(

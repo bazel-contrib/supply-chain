@@ -272,16 +272,18 @@ func TestGenerateDocument301_MapsHashes(t *testing.T) {
 		}
 		return path
 	}
-	sha1 := write("sha1.json", `{"algorithm":"sha1","digest":"a9993e364706816aba3e25717850c26c9cd0d89d"}`)
-	sha3 := write("sha3.json", `{"algorithm":"sha3_256","digest":"`+strings.Repeat("01", 32)+`"}`)
-	adler := write("adler32.json", `{"algorithm":"adler32","digest":"00000001"}`)
-	unknown := write("unknown.json", `{"algorithm":"whirlpool","digest":"00"}`)
+	hashes := write("hash.json", `{
+		"sha1": "a9993e364706816aba3e25717850c26c9cd0d89d",
+		"sha3_256": "`+strings.Repeat("01", 32)+`",
+		"adler32": "00000001",
+		"whirlpool": "00"
+	}`)
 	legacy := write("integrity.json", `["sha256-`+strings.Repeat("A", 43)+`="]`)
 	data, err := json.Marshal(map[string]any{
 		"label": "//lib:dep",
 		"purl":  "pkg:generic/dep@1.0",
 		"attributes": map[string]any{
-			"build.bazel.attribute.hash":      []string{sha1, sha3, adler, unknown},
+			"build.bazel.attribute.hash":      hashes,
 			"build.bazel.attribute.integrity": legacy,
 		},
 	})
@@ -299,11 +301,12 @@ func TestGenerateDocument301_MapsHashes(t *testing.T) {
 		h := method.(*spdx.Hash)
 		got = append(got, hash{h.Algorithm, h.Value})
 	}
-	// The algorithm SPDX has no name for is left out.
+	// The hash attribute is sorted by algorithm, and the algorithm SPDX has no
+	// name for is left out.
 	want := []hash{
+		{spdx.HashAlgorithm_Adler32, "00000001"},
 		{spdx.HashAlgorithm_Sha1, "a9993e364706816aba3e25717850c26c9cd0d89d"},
 		{spdx.HashAlgorithm_Sha3_256, strings.Repeat("01", 32)},
-		{spdx.HashAlgorithm_Adler32, "00000001"},
 		{spdx.HashAlgorithm_Sha256, strings.Repeat("00", 32)},
 	}
 	if !reflect.DeepEqual(got, want) {

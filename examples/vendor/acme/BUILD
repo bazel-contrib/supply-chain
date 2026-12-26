@@ -16,7 +16,7 @@ package(
 package_metadata(
     name = "package_data",
     attributes = [
-        ":sha256",
+        ":hashes",
         ":license",
         ":fix_coyote",
         ":fix_cve",
@@ -28,9 +28,10 @@ package_metadata(
 
 # Illustrative digest: this example does not fetch an actual source archive.
 hash(
-    name = "sha256",
-    algorithm = "sha256",
-    digest = "539387166c3fbec73bbc9f567a7fdc03247b4209346fe4c2f3c73f5e39fcb8a6",
+    name = "hashes",
+    digests = {
+        "sha256": "539387166c3fbec73bbc9f567a7fdc03247b4209346fe4c2f3c73f5e39fcb8a6",
+    },
 )
 
 supplier(

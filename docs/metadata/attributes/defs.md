@@ -255,25 +255,24 @@ insignificant whitespace:
 <pre>
 load("@package_metadata//attributes:defs.bzl", "hash")
 
-hash(*, <a href="#hash-name">name</a>, <a href="#hash-algorithm">algorithm</a>, <a href="#hash-digest">digest</a>, <a href="#hash-tags">tags</a>, <a href="#hash-visibility">visibility</a>)
+hash(*, <a href="#hash-name">name</a>, <a href="#hash-digests">digests</a>, <a href="#hash-tags">tags</a>, <a href="#hash-visibility">visibility</a>)
 </pre>
 
-Rule for declaring a hash of a package or target.
+Rule for declaring the hashes of a package or target.
 
 This is typically passed to the `attributes` of a `package_metadata` target.
-A hash is declared as its own target. Several of them can be passed to the
-`attributes` of the same `package_metadata` target, since this attribute
-sets `allow_multiple`; they are recorded in the order they are declared.
+A package has a single digest per algorithm, so the target takes a map of
+algorithm to digest, and a `package_metadata` accepts one `hash` target.
 
-The `algorithm` is spelled as in the `HashAlgorithm` vocabulary of
+Each algorithm is spelled as in the `HashAlgorithm` vocabulary of
 [SPDX 3.0.1](https://spdx.github.io/spdx-spec/v3.0.1/model/Core/Vocabularies/HashAlgorithm/):
 lowercase, with an underscore where SPDX has one (`sha256`, `sha3_256`,
 `blake2b256`, `md5`). It is not validated against a list, and neither is the
-size of the `digest`: the tools consuming the attribute map the algorithm to
+size of its digest: the tools consuming the attribute map the algorithm to
 the name their format uses (CycloneDX spells `sha3_256` as `SHA3-256`), and
 drop the algorithms their format cannot represent.
 
-The algorithm to declare depends on the tool that consumes the SBOM at the
+The algorithms to declare depend on the tools that consume the SBOM at the
 end. Some of them can only match the hashes a package repository publishes,
 which for some ecosystems are `md5` or `sha1`, algorithms that are weak
 against collisions. Declare those next to a stronger algorithm, not instead
@@ -288,33 +287,28 @@ load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 package_metadata(
     name = "package_metadata",
     attributes = [
-        ":sha1",
-        ":sha256",
+        ":hashes",
     ],
     purl = "pkg:maven/org.apache.commons/commons-lang3@3.12.0",
     visibility = ["//visibility:public"],
 )
 
 hash(
-    name = "sha1",
-    algorithm = "sha1",
-    digest = "a9993e364706816aba3e25717850c26c9cd0d89d",
-)
-
-hash(
-    name = "sha256",
-    algorithm = "sha256",
-    digest = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    name = "hashes",
+    digests = {
+        "sha1": "a9993e364706816aba3e25717850c26c9cd0d89d",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    },
 )
 ```
 
 Format: the `PackageAttributeInfo` of this rule has `kind`
 `build.bazel.attribute.hash`, and its `attributes` file holds a JSON object
-with the `algorithm` and the `digest` (lowercase hexadecimal), encoded as
+mapping each algorithm to its digest (lowercase hexadecimal), encoded as
 UTF-8 and written without insignificant whitespace:
 
 ```json
-{"algorithm":"sha256","digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+{"sha1":"a9993e364706816aba3e25717850c26c9cd0d89d","sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
 ```
 
 
@@ -324,8 +318,7 @@ UTF-8 and written without insignificant whitespace:
 | Name  | Description | Default Value |
 | :------------- | :------------- | :------------- |
 | <a id="hash-name"></a>name |  A unique name for this target.   |  none |
-| <a id="hash-algorithm"></a>algorithm |  Required. The hash algorithm, lowercase, spelled as in the SPDX 3.0.1 `HashAlgorithm` vocabulary, e.g. `sha256`.   |  none |
-| <a id="hash-digest"></a>digest |  Required. The digest of the package, hexadecimal. Uppercase digits are written as lowercase.   |  none |
+| <a id="hash-digests"></a>digests |  Required. A map of hash algorithm to the digest of the package, e.g. `{"sha256": "<hex digest>"}`. Must contain at least one entry. Each algorithm is lowercase, spelled as in the SPDX 3.0.1 `HashAlgorithm` vocabulary. Each digest is hexadecimal; uppercase digits are written as lowercase.   |  none |
 | <a id="hash-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
 | <a id="hash-visibility"></a>visibility |  The visibility of this target.   |  `None` |
 
@@ -345,14 +338,10 @@ Legacy macro for declaring the integrity of a package or target. Use `hash`.
 Each integrity is a Subresource Integrity (SRI) string: the hash algorithm
 name, a dash, then the base64-encoded digest, e.g. `sha256-<base64 digest>`.
 The macro splits each of them into the algorithm and the digest, and declares
-a [hash](hash.md) target for it, named `<name>.<algorithm>`. The digest is
-converted to hexadecimal. An algorithm listed twice with the same digest is
-declared once; with different digests, the build fails, since a package has a
-single digest per algorithm.
-
-There is no target named `name`. The macro returns the labels of the `hash`
-targets it declares, to pass to the `attributes` of a `package_metadata`
-target.
+the `digests` of a single [hash](hash.md) target named `name`, with the
+digests converted to hexadecimal. An algorithm listed twice with the same
+digest is declared once; with different digests, the build fails, since a
+package has a single digest per algorithm.
 
 The form and base64 encoding of each value are validated, and so is the size
 of the digest of `sha256`, `sha384` and `sha512`. The failure happens when
@@ -372,21 +361,24 @@ load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 
 package_metadata(
     name = "package_metadata",
-    attributes = integrity(
-        name = "integrity",
-        values = [
-            "sha384-/u6/iE9tq+bsqNaONz1r5IjNql63ZOiVKQM2/+n/lpaG8qnTYumou93257LhRV8t",
-            "sha256-EbbT7lVO7feSmZBamPm5oE5JghC1nxUJTJFskdFQ51Q=",
-        ],
-    ),
+    attributes = [
+        ":integrity",
+    ],
     purl = "pkg:maven/org.apache.commons/commons-lang3@3.12.0",
     visibility = ["//visibility:public"],
 )
+
+integrity(
+    name = "integrity",
+    values = [
+        "sha384-/u6/iE9tq+bsqNaONz1r5IjNql63ZOiVKQM2/+n/lpaG8qnTYumou93257LhRV8t",
+        "sha256-EbbT7lVO7feSmZBamPm5oE5JghC1nxUJTJFskdFQ51Q=",
+    ],
+)
 ```
 
-This declares the targets `:integrity.sha384` and `:integrity.sha256`, and
-is the same as declaring them with `hash` and passing them to
-`attributes`.
+This is the same as declaring the `hash` with the `sha384` and `sha256`
+digests in hexadecimal.
 
 
 **PARAMETERS**
@@ -394,14 +386,10 @@ is the same as declaring them with `hash` and passing them to
 
 | Name  | Description | Default Value |
 | :------------- | :------------- | :------------- |
-| <a id="integrity-name"></a>name |  A prefix for the names of the `hash` targets.   |  none |
+| <a id="integrity-name"></a>name |  A unique name for this target.   |  none |
 | <a id="integrity-values"></a>values |  Required. A list of SRI strings (`<algorithm>-<base64 digest>`) for the package, e.g. `["sha256-<base64 digest>"]`. Must contain at least one entry. UTF-8 encoding.   |  none |
-| <a id="integrity-tags"></a>tags |  A list of arbitrary tags to apply to the targets.   |  `None` |
-| <a id="integrity-visibility"></a>visibility |  The visibility of the targets.   |  `None` |
-
-**RETURNS**
-
-The labels of the `hash` targets, in the order of `values`.
+| <a id="integrity-tags"></a>tags |  A list of arbitrary tags to apply to this target.   |  `None` |
+| <a id="integrity-visibility"></a>visibility |  The visibility of this target.   |  `None` |
 
 
 <a id="originator"></a>
