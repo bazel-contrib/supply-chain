@@ -573,6 +573,8 @@ func expressionDetailsOf(root supplychain.LicenseExpression, fallback string) ([
 }
 
 var hashAlgorithms = map[string]cdx.HashAlgorithm{
+	"md5":    cdx.HashAlgoMD5,
+	"sha1":   cdx.HashAlgoSHA1,
 	"sha256": cdx.HashAlgoSHA256,
 	"sha384": cdx.HashAlgoSHA384,
 	"sha512": cdx.HashAlgoSHA512,

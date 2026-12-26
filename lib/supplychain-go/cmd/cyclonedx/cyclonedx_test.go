@@ -257,16 +257,25 @@ func TestGenerateBOM_RetainsPackageEdges(t *testing.T) {
 }
 
 func TestHashesOf(t *testing.T) {
-	got, err := hashesOf(supplychain.IntegrityAttribute{"sha256-" + strings.Repeat("A", 43) + "=", "md5-AAAA"})
+	got, err := hashesOf(supplychain.IntegrityAttribute{
+		"sha256-" + strings.Repeat("A", 43) + "=",
+		"md5-" + strings.Repeat("A", 22) + "==",
+		"sha1-" + strings.Repeat("A", 27) + "=",
+		"blake3-AAAA",
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []cdx.Hash{{Algorithm: cdx.HashAlgoSHA256, Value: strings.Repeat("00", 32)}}
+	want := []cdx.Hash{
+		{Algorithm: cdx.HashAlgoSHA256, Value: strings.Repeat("00", 32)},
+		{Algorithm: cdx.HashAlgoMD5, Value: strings.Repeat("00", 16)},
+		{Algorithm: cdx.HashAlgoSHA1, Value: strings.Repeat("00", 20)},
+	}
 	if got == nil || !reflect.DeepEqual(*got, want) {
 		t.Errorf("hashesOf = %v, want %v", got, want)
 	}
 
-	if got, err := hashesOf(supplychain.IntegrityAttribute{"md5-AAAA"}); err != nil || got != nil {
+	if got, err := hashesOf(supplychain.IntegrityAttribute{"blake3-AAAA"}); err != nil || got != nil {
 		t.Errorf("hashesOf(unsupported only) = %v, %v, want nil, nil", got, err)
 	}
 	if _, err := hashesOf(supplychain.IntegrityAttribute{"sha256-AAAA"}); err == nil {

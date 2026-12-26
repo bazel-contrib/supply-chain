@@ -356,6 +356,18 @@ integrity_failure_test(
     values = ["sha256-AAAA"],
 )
 
+integrity_failure_test(
+    name = "integrity_sha1_wrong_size_test",
+    message = "a sha1 digest has 20 bytes",
+    values = ["sha1-AAAA"],
+)
+
+integrity_failure_test(
+    name = "integrity_md5_wrong_size_test",
+    message = "a md5 digest has 16 bytes",
+    values = ["md5-AAAA"],
+)
+
 # The expression of https://github.com/bazel-contrib/supply-chain/issues/298,
 # declared as explicit targets (a graph of licenses, exceptions, conjunctions
 # and disjunctions), each with the text of its own license file:

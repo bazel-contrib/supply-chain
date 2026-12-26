@@ -16,7 +16,7 @@ const (
 	sha256Hex = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 )
 
-const urlPatch = `{"description":"Fix overflow.","integrity":["` + sha256SRI + `","md5-1B2M2Y8AsgTpgAmY7PhCfg=="],"resolves":["CVE-2024-1"],"type":"backport","url":"https://example.com/fix.patch"}`
+const urlPatch = `{"description":"Fix overflow.","integrity":["` + sha256SRI + `","md5-1B2M2Y8AsgTpgAmY7PhCfg==","blake3-1B2M2Y8AsgTpgAmY7PhCfg=="],"resolves":["CVE-2024-1"],"type":"backport","url":"https://example.com/fix.patch"}`
 
 const filePatch = `{"description":"Local tweak.","integrity":["` + sha256SRI + `"],"type":"unofficial","file":"pkg/local.patch","file_exec_path":"pkg/local.patch"}`
 
@@ -81,8 +81,12 @@ func TestGenerateDocument301_Patches(t *testing.T) {
 		t.Errorf("unexpected file %v", file)
 	}
 	hashes, _ := file["verifiedUsing"].([]any)
-	if len(hashes) != 1 || hashes[0].(map[string]any)["hashValue"] != sha256Hex {
-		t.Errorf("verifiedUsing = %v, want only the sha256", file["verifiedUsing"])
+	// blake3 is not supported and dropped.
+	if len(hashes) != 2 ||
+		hashes[0].(map[string]any)["hashValue"] != sha256Hex ||
+		hashes[1].(map[string]any)["algorithm"] != "md5" ||
+		hashes[1].(map[string]any)["hashValue"] != "d41d8cd98f00b204e9800998ecf8427e" {
+		t.Errorf("verifiedUsing = %v, want the sha256 and the md5", file["verifiedUsing"])
 	}
 }
 
@@ -113,7 +117,7 @@ func TestGenerateDocument301_FilePatch(t *testing.T) {
 	t.Fatal("patch file missing")
 }
 
-const unsupportedPatch = `{"description":"x","integrity":["md5-1B2M2Y8AsgTpgAmY7PhCfg=="],"type":"backport","url":"https://example.com/md5.patch"}`
+const unsupportedPatch = `{"description":"x","integrity":["blake3-1B2M2Y8AsgTpgAmY7PhCfg=="],"type":"backport","url":"https://example.com/blake3.patch"}`
 
 func TestPatchWithoutSupportedIntegrityWarns(t *testing.T) {
 	for name, tc := range map[string]struct {

@@ -265,9 +265,18 @@ This is typically passed to the `attributes` of a `package_metadata` target.
 Each integrity is a Subresource Integrity (SRI) string: the hash algorithm
 name, a dash, then the base64-encoded digest, e.g. `sha256-<base64 digest>`.
 The form and base64 encoding of each value are validated, and so is the size
-of the digest of `sha256`, `sha384` and `sha512`. Values of other
-algorithms are passed through as-is: tools consuming the attribute map them
-to the format they produce, and may drop algorithms they do not support.
+of the digest of `md5`, `sha1`, `sha256`, `sha384` and `sha512`. Values of
+other algorithms are passed through as-is: tools consuming the attribute map
+them to the format they produce, and may drop algorithms they do not support.
+
+`md5` and `sha1` are not SRI algorithms (SRI defines `sha256`, `sha384` and
+`sha512`) and they are weak against collisions. They are accepted because
+the tool that consumes an SBOM may only be able to match those. For
+example, Dependency-Track's integrity verification compares the hashes of a
+component with the ones its package repository publishes, and for Maven
+that is the SHA-1, for npm the SHA-1 and SHA-512, and for PyPI the MD5 and
+SHA-256. A Maven package declared with only a `sha256` is not verified.
+Declare them next to a stronger algorithm, not instead of it.
 
 Entries are assumed to be UTF-8 encoded. Tools for building SBOMs presume
 that.
