@@ -1,14 +1,18 @@
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@jq.bzl//jq:jq.bzl", "jq_test")
 load("@package_metadata//licenses/rules:license.bzl", "license")
 load("@package_metadata//licenses/rules:license_exception_kind.bzl", "license_exception_kind")
 load("@package_metadata//licenses/rules:license_kind.bzl", "license_kind")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("@supply_chain_tools//sbom:cyclonedx.bzl", "cyclonedx")
+load("@supply_chain_tools//sbom:license_conclusion.bzl", "license_conclusion")
 load("@supply_chain_tools//sbom:sbom.bzl", "sbom")
 load("@supply_chain_tools//sbom:spdx.bzl", "spdx")
 load(":expected_failure.bzl", "cyclonedx_expected_failure", "spdx_expected_failure")
 load(":golden_test.bzl", "sbom_golden_test", "sbom_timestamp_test")
+load(":manifest.bzl", "concluded_licenses_manifest")
 load(":strict_validations_test.bzl", "strict_validations_test_suite")
 
 license(
@@ -358,3 +362,238 @@ sbom_timestamp_test(
         "lib_with_third_party_deps_spdx_jsonld",
     ]
 ]
+
+# The declared and concluded license of each package, as an SPDX license
+# expression, from the hasDeclaredLicense and hasConcludedLicense relationships.
+# A package without a conclusion has a null one.
+SPDX_LICENSES = """
+.["@graph"] as $g
+| def expression($id):
+    ($g | map(select(.spdxId == $id))[0]) as $node
+    | if $node.type == "expandedlicensing_ListedLicense" or $node.type == "expandedlicensing_ListedLicenseException" then $node.name
+      elif $node.type == "expandedlicensing_DisjunctiveLicenseSet" then $node.expandedlicensing_member | map(expression(.)) | join(" OR ")
+      elif $node.type == "expandedlicensing_ConjunctiveLicenseSet" then $node.expandedlicensing_member | map(expression(.)) | join(" AND ")
+      elif $node.type == "expandedlicensing_WithAdditionOperator" then expression($node.expandedlicensing_subjectExtendableLicense) + " WITH " + expression($node.expandedlicensing_subjectAddition)
+      else error("unexpected license node " + $id) end;
+  def related($package; $type):
+    [$g[] | select(.type == "Relationship" and .from == $package and .relationshipType == $type)][0].to[0] | if . == null then null else expression(.) end;
+  [$g[] | select(.type == "software_Package")
+    | {purl: .software_packageUrl, declared: related(.spdxId; "hasDeclaredLicense"), concluded: related(.spdxId; "hasConcludedLicense")}]
+  | sort_by(.purl)
+"""
+
+CYCLONEDX_LICENSES = "[.metadata.component, .components[]] | map({purl, licenses, evidence: .evidence.licenses}) | sort_by(.purl)"
+
+# Fixture graph for the end-to-end tests of `concluded_licenses`:
+#
+#   root                MIT
+#   |- dual             MIT OR Apache-2.0      concluded to MIT
+#   |  `- transitive    GPL-2.0-only OR MIT    concluded to Apache-2.0 WITH LLVM-exception
+#   |- untouched        BSD-3-Clause           not overridden
+#   |- libfoo_amd64     LGPL-2.1-only OR MIT   pkg:deb/debian/libfoo@1.0?arch=amd64
+#   `- libfoo_arm64     LGPL-2.1-only OR MIT   pkg:deb/debian/libfoo@1.0?arch=arm64
+#
+# The two libfoo packages only differ by their qualifiers, so one conclusion
+# for pkg:deb/debian/libfoo applies to both.
+
+[
+    [
+        package_metadata(
+            name = name + "_metadata",
+            attributes = [":" + name + "_license"],
+            purl = purl,
+            tags = ["manual"],
+        ),
+        license(
+            name = name + "_license",
+            expression = expression,
+            tags = ["manual"],
+        ),
+        filegroup(
+            name = name,
+            applicable_licenses = [":" + name + "_metadata"],
+            srcs = srcs,
+            tags = ["manual"],
+        ),
+    ]
+    for name, purl, expression, srcs in [
+        ("root", "pkg:generic/root@1.0.0", "MIT", [":dual", ":untouched", ":libfoo_amd64", ":libfoo_arm64"]),
+        ("dual", "pkg:generic/dual@1.0.0", "MIT OR Apache-2.0", [":transitive"]),
+        ("transitive", "pkg:generic/transitive@1.0.0", "GPL-2.0-only OR MIT", []),
+        ("untouched", "pkg:generic/untouched@1.0.0", "BSD-3-Clause", []),
+        ("libfoo_amd64", "pkg:deb/debian/libfoo@1.0?arch=amd64", "LGPL-2.1-only OR MIT", []),
+        ("libfoo_arm64", "pkg:deb/debian/libfoo@1.0?arch=arm64", "LGPL-2.1-only OR MIT", []),
+    ]
+]
+
+license(
+    name = "mit",
+    kind = "@package_metadata//licenses/spdx:MIT",
+    tags = ["manual"],
+)
+
+license(
+    name = "apache_llvm",
+    expression = "Apache-2.0 WITH LLVM-exception",
+    tags = ["manual"],
+)
+
+# By range of versions.
+license_conclusion(
+    name = "dual_conclusion",
+    license = ":mit",
+    purl = "pkg:generic/dual",
+    tags = ["manual"],
+    vers = "vers:semver/>=1.0.0|<2.0.0",
+)
+
+# By exact version.
+license_conclusion(
+    name = "transitive_conclusion",
+    license = ":apache_llvm",
+    purl = "pkg:generic/transitive@1.0.0",
+    tags = ["manual"],
+)
+
+# Applies to the packages of every arch.
+license_conclusion(
+    name = "libfoo_conclusion",
+    license = ":mit",
+    purl = "pkg:deb/debian/libfoo",
+    tags = ["manual"],
+    vers = "vers:intdot/>=1.0|<2.0",
+)
+
+# Shared lists may have conclusions for packages that are not in this SBOM, or
+# for versions that this SBOM does not have.
+license_conclusion(
+    name = "not_in_this_sbom_conclusion",
+    license = ":mit",
+    purl = "pkg:generic/not_in_this_sbom",
+    tags = ["manual"],
+)
+
+license_conclusion(
+    name = "untouched_other_versions_conclusion",
+    license = ":mit",
+    purl = "pkg:generic/untouched",
+    tags = ["manual"],
+    vers = "vers:semver/<1.0.0|>=2.0.0",
+)
+
+sbom(
+    name = "concluded_sbom",
+    concluded_licenses = [
+        ":dual_conclusion",
+        ":transitive_conclusion",
+        ":libfoo_conclusion",
+        ":not_in_this_sbom_conclusion",
+        ":untouched_other_versions_conclusion",
+    ],
+    tags = ["manual"],
+    target = ":root",
+)
+
+spdx(
+    name = "concluded_spdx",
+    sbom = ":concluded_sbom",
+    tags = ["manual"],
+)
+
+cyclonedx(
+    name = "concluded_cyclonedx",
+    sbom = ":concluded_sbom",
+    tags = ["manual"],
+)
+
+# Without `concluded_licenses`, the concluded license is the declared one.
+sbom(
+    name = "declared_sbom",
+    tags = ["manual"],
+    target = ":root",
+)
+
+spdx(
+    name = "declared_spdx",
+    sbom = ":declared_sbom",
+    tags = ["manual"],
+)
+
+cyclonedx(
+    name = "declared_cyclonedx",
+    sbom = ":declared_sbom",
+    tags = ["manual"],
+)
+
+# The reports generated by the rules, from `concluded_licenses` to the files,
+# must have the declared and concluded licenses of //sbom/expected.
+[
+    jq_test(
+        name = report + "_test",
+        file1 = ":" + report,
+        file2 = "expected/" + report + ".json",
+        filter1 = filter,
+    )
+    for report, filter in {
+        "concluded_spdx": SPDX_LICENSES,
+        "declared_spdx": SPDX_LICENSES,
+        "concluded_cyclonedx": CYCLONEDX_LICENSES,
+        "declared_cyclonedx": CYCLONEDX_LICENSES,
+    }.items()
+]
+
+# The `require_*` attributes must reach `cmd/sbom` (see concluded_licenses_cmd_test
+# for what it does with them). Building these also checks that satisfied
+# requirements do not fail the build.
+sbom(
+    name = "strict_sbom",
+    concluded_licenses = [
+        ":dual_conclusion",
+        ":libfoo_conclusion",
+        ":transitive_conclusion",
+    ],
+    require_matched_concluded_licenses = True,
+    require_resolved_choices = True,
+    tags = ["manual"],
+    target = ":root",
+)
+
+concluded_licenses_manifest(
+    name = "strict_manifest",
+    sbom = ":strict_sbom",
+    tags = ["manual"],
+)
+
+concluded_licenses_manifest(
+    name = "lenient_manifest",
+    sbom = ":concluded_sbom",
+    tags = ["manual"],
+)
+
+build_test(
+    name = "strict_sbom_test",
+    targets = [":strict_sbom"],
+)
+
+jq_test(
+    name = "strict_manifest_test",
+    file1 = ":strict_manifest",
+    file2 = "expected/strict_manifest.json",
+    filter1 = "{require_resolved_choices, require_matched_concluded_licenses}",
+)
+
+jq_test(
+    name = "lenient_manifest_test",
+    file1 = ":lenient_manifest",
+    file2 = "expected/lenient_manifest.json",
+    filter1 = "{require_resolved_choices, require_matched_concluded_licenses}",
+)
+
+# Runs the `cmd/sbom` binary used by the `sbom` rule, to check the concluded
+# licenses it puts in the classifications and the errors it fails with.
+sh_test(
+    name = "concluded_licenses_cmd_test",
+    srcs = ["concluded_licenses_cmd_test.sh"],
+    args = ["$(rootpath @supply-chain-go//cmd/sbom)"],
+    data = ["@supply-chain-go//cmd/sbom"],
+)

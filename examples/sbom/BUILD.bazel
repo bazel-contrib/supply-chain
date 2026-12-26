@@ -26,6 +26,7 @@ load("@package_metadata//purl:purl.bzl", "purl")
 load("@package_metadata//rules:package_metadata.bzl", "package_metadata")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@supply_chain_tools//sbom:cyclonedx.bzl", "cyclonedx")
+load("@supply_chain_tools//sbom:license_conclusion.bzl", "license_conclusion")
 load("@supply_chain_tools//sbom:sbom.bzl", "sbom")
 load("@supply_chain_tools//sbom:spdx.bzl", "spdx")
 
@@ -106,8 +107,56 @@ cc_library(
     deps = ["@legacy_gpl"],
 )
 
+# Concluded licenses, e.g. decided by legal review. They override the license
+# declared by the dependencies in the reports, which keep the declared license
+# next to them. A `license_conclusion` applies to the packages that match its
+# PURL and, if given, its vers range of versions.
+license(
+    name = "dual_licensed_conclusion",
+    kind = "@package_metadata//licenses/spdx:MIT",
+)
+
+license(
+    name = "acme_plugin_conclusion",
+    expression = "Apache-2.0 WITH LLVM-exception",
+)
+
+license(
+    name = "legacy_gpl_conclusion",
+    expression = "GPL-2.0-only WITH Classpath-exception-2.0",
+)
+
+# Takes the MIT side of `Apache-2.0 OR MIT` for the 1.x versions.
+license_conclusion(
+    name = "dual_licensed_is_mit",
+    license = ":dual_licensed_conclusion",
+    purl = "pkg:bazel/dual_licensed",
+    vers = "vers:semver/>=1.0.0|<2.0.0",
+)
+
+# Declines the commercial side of the choice, for that version only.
+license_conclusion(
+    name = "acme_plugin_is_apache",
+    license = ":acme_plugin_conclusion",
+    purl = "pkg:bazel/acme_plugin@0.4.1",
+)
+
+# Replaces the deprecated identifiers by their current equivalent, for the
+# versions before 1.0.0.
+license_conclusion(
+    name = "legacy_gpl_is_current",
+    license = ":legacy_gpl_conclusion",
+    purl = "pkg:bazel/legacy_gpl",
+    vers = "vers:semver/<1.0.0",
+)
+
 sbom(
     name = "app_sbom",
+    concluded_licenses = [
+        ":dual_licensed_is_mit",
+        ":acme_plugin_is_apache",
+        ":legacy_gpl_is_current",
+    ],
     target = ":app",
 )
 

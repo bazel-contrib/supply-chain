@@ -33,7 +33,7 @@ func TestDeclaredLicenses_VariantIDsAreNotDeclaredIdentifiers(t *testing.T) {
 		packages[1]: declare("b", "LicenseRef-acme", "text of b"),
 		packages[2]: declare("c", "LicenseRef-acme-1", "text of c"),
 	}
-	elements, _, _, err := declaredLicenses(packages, licenseOf, 0)
+	elements, _, _, err := packageLicenses(packages, licenseOf, nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

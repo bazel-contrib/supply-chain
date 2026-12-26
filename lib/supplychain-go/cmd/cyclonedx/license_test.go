@@ -37,7 +37,7 @@ func TestLicensesOf_ExpressionDetailsPerIdentifier(t *testing.T) {
 		},
 	}}
 
-	licenses, err := licensesOf(attribute)
+	licenses, err := licensesOf(attribute, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestLicensesOf_DetailsWithoutTexts(t *testing.T) {
 		Operator: supplychain.LicenseOr,
 		Operands: []supplychain.LicenseExpression{leaf("MIT", ""), leaf("Apache-2.0", "")},
 	}}
-	licenses, err := licensesOf(attribute)
+	licenses, err := licensesOf(attribute, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestLicensesOf_MissingTextFileFails(t *testing.T) {
 		Operator: supplychain.LicenseOr,
 		Operands: []supplychain.LicenseExpression{leaf("MIT", "/does/not/exist"), leaf("Apache-2.0", "")},
 	}}
-	if _, err := licensesOf(attribute); err == nil {
+	if _, err := licensesOf(attribute, ""); err == nil {
 		t.Fatal("expected an error for a missing license file")
 	}
 }
@@ -102,7 +102,7 @@ func TestLicensesOf_SingleLicenseText(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := leaf("MIT", tc.kind)
-			licenses, err := licensesOf(&supplychain.LicenseAttribute{Expression: &e, Text: tc.attribute})
+			licenses, err := licensesOf(&supplychain.LicenseAttribute{Expression: &e, Text: tc.attribute}, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -116,7 +116,7 @@ func TestLicensesOf_SingleLicenseText(t *testing.T) {
 
 func TestLicensesOf_SingleLicenseWithoutTextKeepsItsEncoding(t *testing.T) {
 	e := leaf("MIT", "")
-	licenses, err := licensesOf(&supplychain.LicenseAttribute{Expression: &e})
+	licenses, err := licensesOf(&supplychain.LicenseAttribute{Expression: &e}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestLicensesOf_AttributeTextCoversIdentifiersWithoutOne(t *testing.T) {
 		},
 		Text: attributeText,
 	}
-	licenses, err := licensesOf(attribute)
+	licenses, err := licensesOf(attribute, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestLicensesOf_LoneAttributeTextIsNotADetailText(t *testing.T) {
 		},
 		Text: attributeText,
 	}
-	licenses, err := licensesOf(attribute)
+	licenses, err := licensesOf(attribute, "")
 	if err != nil {
 		t.Fatal(err)
 	}

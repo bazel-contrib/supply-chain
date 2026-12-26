@@ -17,12 +17,15 @@ import (
 	spdx "github.com/spdx/tools-golang/spdx/v3/v3_0"
 )
 
-// GenerateDocument301 builds an SPDX 3.0.1 document from the graph.
+// GenerateDocument301 builds an SPDX 3.0.1 document from the graph. A package
+// with a concluded license (the file in its node's `ConcludedLicenseFile`)
+// gets a hasConcludedLicense relationship next to its hasDeclaredLicense one.
 func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifications, created time.Time) (*spdx.Document, error) {
 	graph = sbom.NormalizeGraph(graph)
 	labelToPackage := make(map[string]*spdx.Package)
 	var packages []*spdx.Package
-	licenseOf := make(map[*spdx.Package]*supplychain.LicenseAttribute)
+	declaredOf := make(map[*spdx.Package]*supplychain.LicenseAttribute)
+	concludedOf := make(map[*spdx.Package]*supplychain.LicenseAttribute)
 	patchesOf := make(map[*spdx.Package][]*supplychain.PatchAttribute)
 	supplierOf := make(map[*spdx.Package]*supplychain.PackageAgent)
 	originatorOf := make(map[*spdx.Package]*supplychain.PackageAgent)
@@ -106,7 +109,16 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 			return fmt.Errorf("error reading license of %s: %w", node.Label, err)
 		}
 		if licenseAttribute != nil {
-			licenseOf[pkg] = licenseAttribute
+			declaredOf[pkg] = licenseAttribute
+		}
+		var concludedAttribute *supplychain.LicenseAttribute
+		if node.ConcludedLicenseFile != "" {
+			override, err := sbom.ReadLicenseAttribute(node.ConcludedLicenseFile)
+			if err != nil {
+				return fmt.Errorf("reading concluded license of %s: %w", node.Label, err)
+			}
+			concludedOf[pkg] = override
+			concludedAttribute = override
 		}
 		ancestors, err := supplychain.GetAncestorAttributes(pkgMetadata)
 		if err != nil {
@@ -136,7 +148,7 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 		if err != nil {
 			return fmt.Errorf("error reading copyright notice of %s: %w", node.Label, err)
 		}
-		pkg.CopyrightText = supplychain.AggregateCopyrightText(copyrightAttribute, licenseAttribute)
+		pkg.CopyrightText = supplychain.AggregateCopyrightText(copyrightAttribute, licenseAttribute, concludedAttribute)
 		if copyrightAttribute != nil {
 			copyrightOf[pkg] = copyrightAttribute
 		}
@@ -185,7 +197,7 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 		})
 	}
 
-	licenses, licenseRelationships, noticedLicenses, err := declaredLicenses(packages, licenseOf, len(relationships))
+	licenses, licenseRelationships, noticedLicenses, err := packageLicenses(packages, declaredOf, concludedOf, len(relationships))
 	if err != nil {
 		return nil, err
 	}
@@ -296,17 +308,24 @@ func GenerateDocument301(graph sbom.GraphConfig, classifications sbom.Classifica
 				annotate(pkg, fmt.Sprintf("copyright-%s-%d", pkg.ID, i+1), notice)
 			}
 		}
-		if attribute, ok := licenseOf[pkg]; ok {
+		for _, source := range []struct {
+			attributes map[*spdx.Package]*supplychain.LicenseAttribute
+			idInfix    string
+		}{{declaredOf, ""}, {concludedOf, "concluded-"}} {
+			attribute, ok := source.attributes[pkg]
+			if !ok {
+				continue
+			}
 			counts := map[string]int{}
 			for _, c := range attribute.CopyrightNotices() {
 				counts[c.License]++
-				annotation := annotate(pkg, fmt.Sprintf("copyright-%s-%s-%d", pkg.ID, c.License, counts[c.License]), c.Notice)
+				annotation := annotate(pkg, fmt.Sprintf("copyright-%s%s-%s-%d", source.idInfix, pkg.ID, c.License, counts[c.License]), c.Notice)
 				// An annotation has a single subject, the package: the
 				// license it is about is related to it.
 				relationships = append(relationships, &spdx.Relationship{
 					ID:   fmt.Sprintf("rel-%d", len(relationships)),
 					From: annotation,
-					To:   spdx.ElementList{noticedLicenses[pkg][c.License]},
+					To:   spdx.ElementList{noticedLicenses[attribute][c.License]},
 					Type: spdx.RelationshipType_Other,
 				})
 			}

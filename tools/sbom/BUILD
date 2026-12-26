@@ -40,6 +40,8 @@ bzl_library(
     srcs = [
         ":cyclonedx.bzl",
         ":extensions.bzl",
+        ":license_conclusion.bzl",
+        ":providers.bzl",
         ":sbom.bzl",
         ":spdx.bzl",
         ":validators.bzl",

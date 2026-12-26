@@ -157,3 +157,29 @@ func TestLicenseCopyrightNoticesWithoutDuplicates(t *testing.T) {
 		t.Fatalf("CopyrightNotices() = %#v, want %#v", got, want)
 	}
 }
+
+func TestLicenseExpressionHasChoice(t *testing.T) {
+	cases := map[string]bool{
+		`{"kind":{"identifier":"MIT","name":"m"},"label":"//:l"}`: false,
+		`{"expression":{"operator":"AND","operands":[
+			{"kind":{"identifier":"MIT","name":"m"}},
+			{"kind":{"identifier":"Apache-2.0","name":"a"}}]},"label":"//:l"}`: false,
+		`{"expression":{"operator":"OR","operands":[
+			{"kind":{"identifier":"MIT","name":"m"}},
+			{"kind":{"identifier":"Apache-2.0","name":"a"}}]},"label":"//:l"}`: true,
+		`{"expression":{"operator":"AND","operands":[
+			{"kind":{"identifier":"GPL-3.0-only","name":"g"}},
+			{"operator":"OR","operands":[
+				{"kind":{"identifier":"MIT","name":"m"}},
+				{"kind":{"identifier":"Apache-2.0","name":"a"}}]}]},"label":"//:l"}`: true,
+	}
+	for input, expected := range cases {
+		a, err := LicenseAttributeDescriptor.Parser(strings.NewReader(input))
+		if err != nil {
+			t.Fatalf("%s: %v", input, err)
+		}
+		if got := a.Root().HasChoice(); got != expected {
+			t.Errorf("HasChoice() = %v, want %v for %s", got, expected, input)
+		}
+	}
+}

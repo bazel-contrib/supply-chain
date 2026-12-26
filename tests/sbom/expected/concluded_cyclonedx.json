@@ -1,0 +1,130 @@
+[
+  {
+    "purl": "pkg:deb/debian/libfoo@1.0?arch=amd64",
+    "licenses": [
+      {
+        "license": {
+          "id": "MIT",
+          "acknowledgement": "concluded"
+        }
+      }
+    ],
+    "evidence": [
+      {
+        "expression": "LGPL-2.1-only OR MIT",
+        "expressionDetails": [
+          {
+            "licenseIdentifier": "LGPL-2.1-only"
+          },
+          {
+            "licenseIdentifier": "MIT"
+          }
+        ],
+        "acknowledgement": "declared"
+      }
+    ]
+  },
+  {
+    "purl": "pkg:deb/debian/libfoo@1.0?arch=arm64",
+    "licenses": [
+      {
+        "license": {
+          "id": "MIT",
+          "acknowledgement": "concluded"
+        }
+      }
+    ],
+    "evidence": [
+      {
+        "expression": "LGPL-2.1-only OR MIT",
+        "expressionDetails": [
+          {
+            "licenseIdentifier": "LGPL-2.1-only"
+          },
+          {
+            "licenseIdentifier": "MIT"
+          }
+        ],
+        "acknowledgement": "declared"
+      }
+    ]
+  },
+  {
+    "purl": "pkg:generic/dual@1.0.0",
+    "licenses": [
+      {
+        "license": {
+          "id": "MIT",
+          "acknowledgement": "concluded"
+        }
+      }
+    ],
+    "evidence": [
+      {
+        "expression": "MIT OR Apache-2.0",
+        "expressionDetails": [
+          {
+            "licenseIdentifier": "MIT"
+          },
+          {
+            "licenseIdentifier": "Apache-2.0"
+          }
+        ],
+        "acknowledgement": "declared"
+      }
+    ]
+  },
+  {
+    "purl": "pkg:generic/root@1.0.0",
+    "licenses": [
+      {
+        "license": {
+          "id": "MIT"
+        }
+      }
+    ],
+    "evidence": null
+  },
+  {
+    "purl": "pkg:generic/transitive@1.0.0",
+    "licenses": [
+      {
+        "expression": "Apache-2.0 WITH LLVM-exception",
+        "expressionDetails": [
+          {
+            "licenseIdentifier": "Apache-2.0"
+          },
+          {
+            "licenseIdentifier": "LLVM-exception"
+          }
+        ],
+        "acknowledgement": "concluded"
+      }
+    ],
+    "evidence": [
+      {
+        "expression": "GPL-2.0-only OR MIT",
+        "expressionDetails": [
+          {
+            "licenseIdentifier": "GPL-2.0-only"
+          },
+          {
+            "licenseIdentifier": "MIT"
+          }
+        ],
+        "acknowledgement": "declared"
+      }
+    ]
+  },
+  {
+    "purl": "pkg:generic/untouched@1.0.0",
+    "licenses": [
+      {
+        "license": {
+          "id": "BSD-3-Clause"
+        }
+      }
+    ],
+    "evidence": null
+  }
+]
